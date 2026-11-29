@@ -42,6 +42,14 @@ def check(r):
     return sh(f"{PY} {FG}/structure.py", r)
 
 
+def empty(r, msg):
+    """An empty commit with a message of several lines, without a shell (cmd.exe ends the command at a newline, so the
+    trailer lines were lost on Windows)."""
+    p = subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", msg],
+                       cwd=r, capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+
+
 def put(r, path, text, msg):
     (r / path).write_text(text); _commit(r, msg)
 
@@ -63,7 +71,7 @@ def test_shrink_an_item_cannot_close_with_a_shrink_owed(tmp_path):
     put(r, "A.cpp", BIG.replace("int a5 = 5;", "int a5 = 6;"), "work\n\nItem: T1")
     p = check(r)
     assert p.returncode == 0 and "OWED by T1's close: file A.cpp: from 100 lines to at most 75" in p.stdout, p.stdout
-    _commit(r, "allow empty"); sh('git commit -q --allow-empty -m "done\n\nItem-done: T1"', r)
+    _commit(r, "allow empty"); empty(r, "done\n\nItem-done: T1")
     p = check(r)
     assert p.returncode == 1 and "item T1 closed with a shrink owed on file A.cpp" in p.stdout, "PROOF: an item closed owing: " + p.stdout
     r2 = shrink_repo(tmp_path / "paid", {"A.cpp": BIG})
@@ -133,7 +141,7 @@ def test_shrink_a_one_line_fix_owes_nothing(tmp_path):
     r = shrink_repo(tmp_path, {"A.cpp": BIG})
     put(r, "A.cpp", BIG.replace("int a5 = 5;", "int a5 = 6;"), "fix\n\nFix-for: T1")
     put(r, "A.cpp", BIG.replace("int a5 = 5;", "int a5 = 6;") + code("x", 1), "fix 2\n\nFix-for: T1")
-    sh('git commit -q --allow-empty -m "done\n\nItem-done: T1"', r)
+    empty(r, "done\n\nItem-done: T1")
     p = check(r)
     assert p.returncode == 0 and "one-line" in p.stdout, "PROOF: a one-line fix was refused or made its item owe: " + p.stdout
 
@@ -229,7 +237,7 @@ def test_shrink_kinds_tests_and_retiring_pieces(tmp_path):
     put(r, "A.cpp", BIG.replace("int a5 = 5;", "int a5 = 6;"), "work\n\nItem: T2\nItem-done: T2")
     p = check(r)
     assert p.returncode == 0, "PROOF: a test file or a retiring piece was asked to shrink: " + p.stdout
-    sh('git commit -q --allow-empty -m "retired?\n\nItem: R1\nItem-done: R1"', r)
+    empty(r, "retired?\n\nItem: R1\nItem-done: R1")
     p = check(r)
     assert p.returncode == 1 and "item R1 closed with a shrink owed on file A.cpp" in p.stdout, p.stdout
 
