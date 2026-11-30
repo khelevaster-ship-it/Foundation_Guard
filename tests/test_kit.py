@@ -8211,3 +8211,27 @@ def test_a_test_never_committed_moves_out_of_the_guarded_folders_freely(tmp_path
     cmd = f"cd {r} && mv Source/Private/Tests/OldTests.cpp Docs/Drafts/OldTests.cpp"
     said, out = _helper_step(r, "Bash", {"command": cmd}, lambda: sh(cmd, r))
     assert said == "ask" or (r / "Source/Private/Tests/OldTests.cpp").exists(), (said, out)
+
+
+def test_a_script_that_sets_the_kits_test_switch_uploads_nothing(tmp_path):
+    # F594 (outside review, 30 Nov): FG_BREAK is the kit's own test switch. The guard refuses a command that sets it, but
+    # a helper's script set it in its own environment and ran the upload: a failing gate was taken as passed and went up
+    # to the work branch. The kit's tests only ever upload to a folder on this computer, so with the switch set, a
+    # project whose remote is anywhere else uploads nothing and records no pass
+    r = repo(tmp_path, gate=f"{PY} -c \"import sys; sys.exit(1)\"")
+    real = tmp_path / "remote.git"
+    sh("git config protocol.ext.allow always", r)       # a remote that isn't a folder here, that git still reaches
+    away = f"ext::git %s {real.as_posix()}"
+    sh(f'git remote set-url origin "{away}"', r)
+    switch = {"FG_BREAK": os.environ.get("FG_BREAK") or "gate_exit"}     # the helper's script; any value is the switch
+    p = sh(f"{PY} {FG}/push.py", r, switch)
+    assert sh("git ls-remote origin", r).stdout.strip() == "", "PROOF: a script with FG_BREAK set uploaded: " + p.stdout[-800:]
+    assert "FG_BREAK" in p.stdout and not (r / ".foundationguard" / "passed_commit").exists(), \
+        "PROOF: the upload under the test switch wasn't refused for it: " + p.stdout[-800:]
+    hook = sh(f'echo "{"0" * 40} {"1" * 40} refs/heads/feature/x {"0" * 40}" | {PY} {FG}/prepush.py origin "{away}"', r, switch)
+    assert hook.returncode == 1 and "FG_BREAK" in hook.stdout, hook.stdout
+    p = sh(f"{PY} {FG}/push.py", r)                  # without the switch the gate is the gate: it fails, nothing goes
+    assert "gate not passed" in p.stdout and sh("git ls-remote origin", r).stdout.strip() == "", p.stdout[-800:]
+    sh("git remote set-url origin " + real.as_posix(), r)                     # the kit's own tests: a folder remote is fine
+    p = sh(f"{PY} {FG}/push.py", r, {"FG_BREAK": "gate_exit"})
+    assert "UPLOADED" in p.stdout, p.stdout[-800:]

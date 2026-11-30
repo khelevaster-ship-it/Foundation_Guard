@@ -3,6 +3,9 @@
 Newest first. F-numbers are rows in `APPROVED.md`. Dates are 2026. Scores are before any fix unless marked post hoc.
 
 ## Next version (not yet released): Windows CI green, a guard that fails closed, and web projects
+- **The kit's test switch can't pass off a failing upload** (F594; 30 Nov, outside review). A helper's script that set
+  FG_BREAK in its own environment and ran the upload got a failing gate counted as passed and uploaded to the work
+  branch. With the switch set, a project whose remote isn't a folder on this computer now uploads nothing.
 - **A test never committed moves out freely** (F593; 30 Nov). A new test moved out of the guarded folders (to a drafts
   folder) was let go by the guard and then put back by the check after the step; a test never committed may now be
   moved anywhere or deleted with the shell, as the guide says. A committed one still asks.

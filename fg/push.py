@@ -36,6 +36,7 @@ import cards as CD
 import stages as SG
 import ownerok as OK
 import state as SC
+import switches as SW
 import datetime
 
 
@@ -265,6 +266,8 @@ def _gate_once(cfg, root, h, passed_file, whole=False, gate_only=True):
         print("FG-PUSH: gate not passed: no push."); return 1
     if _moved(root, h):
         print("FG-PUSH: HEAD or the tree changed while the gate ran: no push. Run it again."); return 1
+    if SW.test_run_only(root):                        # 30 Nov: under the kit's test switch, a project with a real remote
+        return 0                                      # gets no recorded pass (main refuses the upload itself)
     with open(passed_file, "w") as f:
         f.write(h)
     SP.recorded(cfg, [passed_file])
@@ -321,6 +324,8 @@ def main(argv):
         print(f"FG-PUSH: gate passed on {h[:10]}."); return 0
     if _moved(root, h):
         print("FG-PUSH: HEAD is not the commit that passed: no push."); return 1
+    if SW.test_run_only(root):                        # outside review, 30 Nov: a helper's script set FG_BREAK and uploaded
+        print("FG-PUSH: " + SW.test_run_only(root)); return 1
     need = OK.needing_ok(cfg)
     oks = LG.matching(cfg, need)                                    # the owner's OKs this upload carries
     rc = _push(root, h, br, f"FG-PUSH: pushed {h[:10]} to {br}.")
@@ -331,6 +336,8 @@ def main(argv):
 
 def break_glass(cfg, argv, br, passed_file):
     root = cfg["_root"]; i = argv.index("--break-glass")
+    if SW.test_run_only(root):
+        print("FG-PUSH: " + SW.test_run_only(root)); return 1
     words = argv[i + 1].strip() if i + 1 < len(argv) and not argv[i + 1].startswith("-") else ""
     if len(words) < 8:
         print('FG-PUSH: break glass needs the owner\'s own words: --break-glass "why, in the owner\'s words"'); return 1

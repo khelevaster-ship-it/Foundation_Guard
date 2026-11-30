@@ -70,6 +70,9 @@ def _one_ref(cfg, p, prot, passed):
 
 def main():
     cfg = C.load(); prot = [b.lower() for b in cfg["protected_branches"]]
+    why = SW.test_run_only(cfg["_root"], sys.argv[2] if len(sys.argv) > 2 else None)   # 30 Nov: the test switch is set
+    if why:
+        print("FG pre-push: " + why); return 1
     import steps as SP
     passed = SP.passed(cfg)                            # review 6: only a pass the kit recorded (F265)
     for p in (line.split() for line in sys.stdin):
