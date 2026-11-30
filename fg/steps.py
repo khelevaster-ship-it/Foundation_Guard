@@ -1422,12 +1422,23 @@ def _free_now(cfg, rel, base, now):
     if not _owners_test(cfg, rel, AD):
         return _adds_a_check_now(cfg, rel, base, now, AD)
     old, new = (base.get(rel) or {}).get("id"), (now.get(rel) or {}).get("id")
-    if not new:                                        # removed: only as the old half of a move in this step
-        return _moved_away(rel, old, base, now)
     full = os.path.join(cfg["_root"], rel)
+    if not new:                                        # removed: as the old half of a move in this step, or a test
+        # never committed (F214: it may be moved or deleted with the shell; the game's PC, 30 Nov: one moved out to
+        # Docs/Drafts, outside every guard path, was put back because its new place wasn't a guarded file)
+        return _moved_away(rel, old, base, now) or (not BREAK("steps_uncommitted_gone") and AD.uncommitted(cfg, rel, full)
+                                                     and _never_committed(cfg["_root"], rel))
     was = "" if not old or AD.uncommitted(cfg, rel, full) else _text_of(cfg["_root"], old)
     text = _read_text(full)
     return was is not None and text is not None and AD.only_adds(rel, was, text, cfg) is None
+
+
+def _never_committed(root, rel):
+    """No commit on any branch has ever held this path (a test removed and committed away in the same step is not
+    "never committed": the review of #28, 13 Nov)."""
+    p = subprocess.run(["git", "-C", root, "log", "--all", "-1", "--format=%H", "--", rel], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    return p.returncode == 0 and not p.stdout.strip()
 
 
 def _adds_a_check_now(cfg, rel, base, now, AD):

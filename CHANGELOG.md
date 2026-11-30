@@ -3,6 +3,9 @@
 Newest first. F-numbers are rows in `APPROVED.md`. Dates are 2026. Scores are before any fix unless marked post hoc.
 
 ## Next version (not yet released): Windows CI green, a guard that fails closed, and web projects
+- **A test never committed moves out freely** (F593; 30 Nov). A new test moved out of the guarded folders (to a drafts
+  folder) was let go by the guard and then put back by the check after the step; a test never committed may now be
+  moved anywhere or deleted with the shell, as the guide says. A committed one still asks.
 - **A floor a script raised stays raised** (F592; 30 Nov). The add-only rules for guard files that aren't tests (a
   floor raised, a new pin, a check block, a ledger row) now hold for a change a script made too, not only an editing
   tool's; the check after the step had put a raised floor back every time.

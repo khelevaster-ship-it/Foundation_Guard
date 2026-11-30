@@ -8190,3 +8190,24 @@ def test_a_floor_a_script_raised_is_kept_and_a_lowered_one_put_back(tmp_path):
             assert f.read_text() == "768\n", "PROOF: a floor a script raised was put back: " + str((said, out))
         else:
             assert f.read_text() == "768\n", (said, out, f.read_text())      # lowered: put back to the raised floor
+
+
+def test_a_test_never_committed_moves_out_of_the_guarded_folders_freely(tmp_path):
+    # F593 (the game's PC, 30 Nov): a new test written with Write and never committed was moved with mv to Docs/Drafts,
+    # outside every guard path. The guard before the step let it go (F214), but the check after it put the file back,
+    # because its new place wasn't a guarded file, so it wasn't seen as a move
+    r = repo(tmp_path, extra={"guard_paths": ["Source/**"]})
+    _write(r, {"Source/Game.cpp": "int a = 1;\n"}); _commit(r)
+    rel = "Source/Private/Tests/LightCoreTests.cpp"
+    body = 'IMPLEMENT_SIMPLE_AUTOMATION_TEST(FL, "G.L", 0)\nbool FL::RunTest(const FString& P)\n{\n    TestTrue(TEXT("l"), 1 == 1);\n    return true;\n}\n'
+    said, out = _helper_step(r, "Write", {"file_path": str(r / rel), "content": body},
+                             lambda: (os.makedirs(r / "Source/Private/Tests", exist_ok=True), (r / rel).write_text(body)))
+    assert said == "allow" and (r / rel).exists(), (said, out)
+    cmd = f"cd {r} && mkdir -p Docs/Drafts && mv {rel} Docs/Drafts/LightCoreTests.cpp.draft"
+    said, out = _helper_step(r, "Bash", {"command": cmd}, lambda: sh(cmd, r))
+    assert not (r / rel).exists() and (r / "Docs/Drafts/LightCoreTests.cpp.draft").exists(), \
+        "PROOF: a test never committed, moved out of the guarded folders, was put back: " + str((said, out))
+    _write(r, {"Source/Private/Tests/OldTests.cpp": body.replace("FL", "FO")}); _commit(r)      # once committed: asks
+    cmd = f"cd {r} && mv Source/Private/Tests/OldTests.cpp Docs/Drafts/OldTests.cpp"
+    said, out = _helper_step(r, "Bash", {"command": cmd}, lambda: sh(cmd, r))
+    assert said == "ask" or (r / "Source/Private/Tests/OldTests.cpp").exists(), (said, out)
