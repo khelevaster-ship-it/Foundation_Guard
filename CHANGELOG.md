@@ -3,6 +3,9 @@
 Newest first. F-numbers are rows in `APPROVED.md`. Dates are 2026. Scores are before any fix unless marked post hoc.
 
 ## Next version (not yet released): Windows CI green, a guard that fails closed, and web projects
+- **A floor a script raised stays raised** (F592; 30 Nov). The add-only rules for guard files that aren't tests (a
+  floor raised, a new pin, a check block, a ledger row) now hold for a change a script made too, not only an editing
+  tool's; the check after the step had put a raised floor back every time.
 - **Setup for outside projects** (F591; 29 Nov, a public user's review). Setup no longer takes the tests inside a
   virtual environment, node_modules or an engine cache for the project's own, and writes its files as UTF-8 on any
   Windows code page. AGENT_SETUP.md's first line keeps a first-time setup to Sections 1-5 and the three setup steps

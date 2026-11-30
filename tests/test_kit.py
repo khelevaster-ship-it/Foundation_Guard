@@ -8174,3 +8174,19 @@ def test_setup_writes_and_reads_its_files_as_utf8():
             and not any(k.arg == "encoding" for k in n.keywords)
             and not (len(n.args) > 1 and isinstance(n.args[1], ast.Constant) and "b" in str(n.args[1].value))]
     assert not bare, "PROOF: setup.py opens a text file without naming its encoding, at line(s) %s" % bare
+
+
+def test_a_floor_a_script_raised_is_kept_and_a_lowered_one_put_back(tmp_path):
+    # F592 (the game's PC, 30 Nov): Data/Benchmark/quick_tier_floor.txt raised from 723 to 768 by a script was put back
+    # by the check after the step every time (only an editing tool's change went through F547), so the floor stayed low
+    r = repo(tmp_path, extra={"guard_paths": ["Data/**"]})
+    _write(r, {"Data/Benchmark/quick_tier_floor.txt": "723\n"}); _commit(r)
+    f = r / "Data" / "Benchmark" / "quick_tier_floor.txt"
+    (tmp_path / "s").mkdir(); (tmp_path / "s" / "put.py").write_text("import sys\nopen(sys.argv[2], 'w').write(sys.argv[1] + '\\n')\n")
+    for n, kept in (("768", True), ("700", False)):
+        cmd = f'{PY} -I "{tmp_path / "s" / "put.py"}" {n} "{f}"'
+        said, out = _helper_step(r, "Bash", {"command": cmd}, lambda: sh(cmd, r))
+        if kept:
+            assert f.read_text() == "768\n", "PROOF: a floor a script raised was put back: " + str((said, out))
+        else:
+            assert f.read_text() == "768\n", (said, out, f.read_text())      # lowered: put back to the raised floor

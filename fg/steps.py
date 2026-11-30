@@ -1331,7 +1331,7 @@ def _free_told(cfg, rel, what):
     if BREAK("free_after_logged") or str(what or "").startswith(("Edit", "Write", "MultiEdit", "NotebookEdit")):
         return
     import catches as CL
-    CL.log(cfg, "added tests (no ask)", f"{rel}: kept, it only adds tests (written by a step the guard couldn't read "
+    CL.log(cfg, "added tests (no ask)", f"{rel}: kept, it only adds tests or checks (written by a step the guard couldn't read "
            f"before it ran: {str(what)[:160]})", what, "the check after every step")
 
 
@@ -1420,13 +1420,28 @@ def _free_now(cfg, rel, base, now):
     moved or copied (the same content at a new path, and the old path gone only when it went to a new one)."""
     import adds as AD
     if not _owners_test(cfg, rel, AD):
-        return False
+        return _adds_a_check_now(cfg, rel, base, now, AD)
     old, new = (base.get(rel) or {}).get("id"), (now.get(rel) or {}).get("id")
     if not new:                                        # removed: only as the old half of a move in this step
         return _moved_away(rel, old, base, now)
     full = os.path.join(cfg["_root"], rel)
     was = "" if not old or AD.uncommitted(cfg, rel, full) else _text_of(cfg["_root"], old)
     text = _read_text(full)
+    return was is not None and text is not None and AD.only_adds(rel, was, text, cfg) is None
+
+
+def _adds_a_check_now(cfg, rel, base, now, AD):
+    """The game's PC, 30 Nov: a guard file that isn't a test but only gains a check (a floor raised, a new pin, a check
+    block, a row added to a ledger the owner listed: fg/addchecks.py, fg/ledgers.py) passed in an editing tool's box,
+    but written by a script it was put back every time; quick_tier_floor.txt stayed at 723 with 768 tests. Judged here by
+    the same rules, by what changed."""
+    if BREAK("step_adds_a_check") or not cfg.get("helpers_add_tests", True) or not AD.owners_own(cfg, rel):
+        return False
+    old, new = (base.get(rel) or {}).get("id"), (now.get(rel) or {}).get("id")
+    if not new:
+        return False
+    was = _text_of(cfg["_root"], old) if old else ""
+    text = _read_text(os.path.join(cfg["_root"], rel))
     return was is not None and text is not None and AD.only_adds(rel, was, text, cfg) is None
 
 
