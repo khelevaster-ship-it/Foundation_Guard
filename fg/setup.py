@@ -28,6 +28,27 @@ def _me(py):
 def git(*a):
     return subprocess.run(["git", *a], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
+NOT_THE_PROJECT = {"venv", ".venv", "node_modules", ".godot", "Library", "Temp", ".tox", "site-packages"}
+
+
+def _theirs(d, x):
+    """A folder of other people's code or an engine's cache, not the project's: its packages' test*.py made setup think
+    the project had Python tests (a public user's review, 29 Nov). Any folder holding pyvenv.cfg is a Python virtual
+    environment, whatever its name (env/, .env-3.12/)."""
+    if os.environ.get("FG_BREAK") == "setup_skip_venv":
+        return False
+    return x in NOT_THE_PROJECT or os.path.exists(os.path.join(d, x, "pyvenv.cfg"))
+
+
+def _has_py_tests(root):
+    """True when the project itself (not .git, the kit or other people's code) has a test*.py file."""
+    for d, dirs, fs in os.walk(root):
+        dirs[:] = [x for x in dirs if x not in (".git", "fg") and not _theirs(d, x)]
+        if any(f.startswith("test") and f.endswith(".py") for f in fs):
+            return True
+    return False
+
+
 def find_tests(root, py):
     """(gate_command, test_log, check_command, kind) for the project's own tests, or None."""
     if os.environ.get("FG_BREAK") == "setup_detect": return None
@@ -37,7 +58,7 @@ def find_tests(root, py):
         except Exception: scripts = {}
         if "test" in scripts:
             return ("npm test", None, "npm test -- -t \"{check}\"", "npm")
-    has_py_tests = any(f.startswith("test") and f.endswith(".py") for d, _, fs in os.walk(root) if ".git" not in d and "fg" not in d.split(os.sep) for f in fs)
+    has_py_tests = _has_py_tests(root)
     if has_py_tests:
         try:
             import pytest  # noqa: F401
@@ -170,7 +191,8 @@ def _write_settings(cfg, cfg_path, t):
         cfg.setdefault("rules", {"dependencies": {}})     # every project: a new package or plugin needs the owner's OK (F087)
     if os.environ.get("FG_BREAK", "") != "setup_chat_first":
         cfg.setdefault("chat_first", True)                # every new project: the question is in the chat before the box
-    json.dump(cfg, open(cfg_path, "w"), indent=2)
+    with open(cfg_path, "w", encoding="utf-8") as f:     # not the computer's own code page (cp1252 on many Windows PCs)
+        json.dump(cfg, f, indent=2)
 
 
 ENGINE_IGNORES = {"unity": ["Library/", "Temp/", "Logs/", "obj/", "UserSettings/"], "godot": [".godot/", ".import/"],
@@ -178,13 +200,14 @@ ENGINE_IGNORES = {"unity": ["Library/", "Temp/", "Logs/", "obj/", "UserSettings/
 
 
 def _gitignore(root, engine, sub):
-    gi = os.path.join(root, ".gitignore"); lines = open(gi).read().splitlines() if os.path.exists(gi) else []
+    gi = os.path.join(root, ".gitignore"); lines = open(gi, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(gi) else []
     want = [".foundationguard/", "__pycache__/", ".pytest_cache/"] + ENGINE_IGNORES.get(engine, [])
     add = [w for w in want if w not in lines and ((sub + "/" + w) if sub else w) not in lines]
     if not add:
         return
     pre = lambda w: (sub + "/") if sub and w not in (".foundationguard/", "__pycache__/") else ""
-    open(gi, "a").write(("\n" if lines and lines[-1] else "") + "".join(pre(w) + w + "\n" for w in add))
+    with open(gi, "a", encoding="utf-8") as f:
+        f.write(("\n" if lines and lines[-1] else "") + "".join(pre(w) + w + "\n" for w in add))
 
 
 def _rules_record(cfg, py):

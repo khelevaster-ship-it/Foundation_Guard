@@ -8143,3 +8143,34 @@ def test_a_ledger_row_is_added_only_where_it_cant_stand_in_for_another(tmp_path)
                            ("data/pins/names.json", PINS, same_pin), ("docs/RUNS.md", RUNS, loose),
                            ("data/pins/names.json", PINS, date_only)):
         assert AD.only_adds(path, old, bad, cfg) is not None, "PROOF: a ledger add that could stand in for a record asked no one: " + bad
+
+
+def _setup_mod():
+    import importlib, sys as _s
+    _s.path.insert(0, FG)
+    return importlib.import_module("setup")
+
+
+def test_setup_doesnt_count_tests_in_other_peoples_code(tmp_path):
+    # F591 (a public user's review, 29 Nov): setup's search for test*.py walked a Python virtual environment and
+    # node_modules, found their packages' own tests and set up pytest for a project with none
+    SU = _setup_mod()
+    for theirs in ("venv/lib/python3.12/site-packages/six/test_six.py", ".venv/Lib/site-packages/a/tests/test_a.py",
+                   "node_modules/x/test_x.py", "Library/PackageCache/test_cache.py", "py312/lib/test_b.py"):
+        os.makedirs(os.path.dirname(str(tmp_path / theirs)), exist_ok=True); (tmp_path / theirs).write_text("")
+    (tmp_path / "py312" / "pyvenv.cfg").write_text("home = /usr/bin\n")          # a virtual environment by any name
+    (tmp_path / "game.py").write_text("x = 1\n")
+    assert not SU._has_py_tests(str(tmp_path)), "PROOF: setup counted tests inside other people's code as the project's"
+    (tmp_path / "env").mkdir(); (tmp_path / "env" / "test_config.py").write_text("")   # a project folder named env
+    assert SU._has_py_tests(str(tmp_path))
+
+
+def test_setup_writes_and_reads_its_files_as_utf8():
+    # a public user's review, 29 Nov: setup's own text files were opened with the computer's code page (cp1252 on many
+    # Windows PCs), which can fail on a character outside it; every text open in setup.py names its encoding
+    import ast
+    tree = ast.parse(open(os.path.join(FG, "setup.py"), encoding="utf-8").read())
+    bare = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "open"
+            and not any(k.arg == "encoding" for k in n.keywords)
+            and not (len(n.args) > 1 and isinstance(n.args[1], ast.Constant) and "b" in str(n.args[1].value))]
+    assert not bare, "PROOF: setup.py opens a text file without naming its encoding, at line(s) %s" % bare
