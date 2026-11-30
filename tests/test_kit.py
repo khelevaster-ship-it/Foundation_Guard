@@ -8143,3 +8143,50 @@ def test_a_ledger_row_is_added_only_where_it_cant_stand_in_for_another(tmp_path)
                            ("data/pins/names.json", PINS, same_pin), ("docs/RUNS.md", RUNS, loose),
                            ("data/pins/names.json", PINS, date_only)):
         assert AD.only_adds(path, old, bad, cfg) is not None, "PROOF: a ledger add that could stand in for a record asked no one: " + bad
+
+
+def _setup_mod():
+    import importlib, sys as _s
+    _s.path.insert(0, FG)
+    return importlib.import_module("setup")
+
+
+def test_setup_doesnt_count_tests_in_other_peoples_code(tmp_path):
+    # F591 (a public user's review, 29 Nov): setup's search for test*.py walked a Python virtual environment and
+    # node_modules, found their packages' own tests and set up pytest for a project with none
+    SU = _setup_mod()
+    for theirs in ("venv/lib/python3.12/site-packages/six/test_six.py", ".venv/Lib/site-packages/a/tests/test_a.py",
+                   "node_modules/x/test_x.py", "Library/PackageCache/test_cache.py", "py312/lib/test_b.py"):
+        os.makedirs(os.path.dirname(str(tmp_path / theirs)), exist_ok=True); (tmp_path / theirs).write_text("")
+    (tmp_path / "py312" / "pyvenv.cfg").write_text("home = /usr/bin\n")          # a virtual environment by any name
+    (tmp_path / "game.py").write_text("x = 1\n")
+    assert not SU._has_py_tests(str(tmp_path)), "PROOF: setup counted tests inside other people's code as the project's"
+    (tmp_path / "env").mkdir(); (tmp_path / "env" / "test_config.py").write_text("")   # a project folder named env
+    assert SU._has_py_tests(str(tmp_path))
+
+
+def test_setup_writes_and_reads_its_files_as_utf8():
+    # a public user's review, 29 Nov: setup's own text files were opened with the computer's code page (cp1252 on many
+    # Windows PCs), which can fail on a character outside it; every text open in setup.py names its encoding
+    import ast
+    tree = ast.parse(open(os.path.join(FG, "setup.py"), encoding="utf-8").read())
+    bare = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "open"
+            and not any(k.arg == "encoding" for k in n.keywords)
+            and not (len(n.args) > 1 and isinstance(n.args[1], ast.Constant) and "b" in str(n.args[1].value))]
+    assert not bare, "PROOF: setup.py opens a text file without naming its encoding, at line(s) %s" % bare
+
+
+def test_a_floor_a_script_raised_is_kept_and_a_lowered_one_put_back(tmp_path):
+    # F592 (the game's PC, 30 Nov): Data/Benchmark/quick_tier_floor.txt raised from 723 to 768 by a script was put back
+    # by the check after the step every time (only an editing tool's change went through F547), so the floor stayed low
+    r = repo(tmp_path, extra={"guard_paths": ["Data/**"]})
+    _write(r, {"Data/Benchmark/quick_tier_floor.txt": "723\n"}); _commit(r)
+    f = r / "Data" / "Benchmark" / "quick_tier_floor.txt"
+    (tmp_path / "s").mkdir(); (tmp_path / "s" / "put.py").write_text("import sys\nopen(sys.argv[2], 'w').write(sys.argv[1] + '\\n')\n")
+    for n, kept in (("768", True), ("700", False)):
+        cmd = f'{PY} -I "{tmp_path / "s" / "put.py"}" {n} "{f}"'
+        said, out = _helper_step(r, "Bash", {"command": cmd}, lambda: sh(cmd, r))
+        if kept:
+            assert f.read_text() == "768\n", "PROOF: a floor a script raised was put back: " + str((said, out))
+        else:
+            assert f.read_text() == "768\n", (said, out, f.read_text())      # lowered: put back to the raised floor

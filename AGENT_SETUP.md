@@ -1,5 +1,9 @@
 # For the AI helper: setting up FoundationGuard for someone who doesn't code
 
+**First-time setup: do Sections 1 to 5 in order, then stop. Three later steps belong to it too: the first-install
+secret scan (Section 8), the docs questions (Section 9) and showing the SUMMARY after the push (Section 11). Read the
+other sections only when one of them is needed.**
+
 Your user may not know what git, a test, a hook or a push is, and doesn't need to. You do every step. Ask them only
 plain questions about their project, and never ask them to type commands or read code. When you must mention a technical
 thing, explain it in the same sentence ("an automatic check, a small program that tries the feature and says if it broke").
