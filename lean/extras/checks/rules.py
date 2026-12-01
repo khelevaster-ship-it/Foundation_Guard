@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C
 import paths as P
 import funcs as FN
+ME = os.path.abspath(__file__).replace("\\", "/")                # where this copy runs (the kit's installed copy)
 from weaken import FIRST_WORDS
 
 BREAK = lambda k: "" == k
@@ -551,8 +552,16 @@ DEP_FILES = [
     (lambda d, p, low, base: base == "go.mod", _dep_gomod)]
 
 
+def old_kit_folders(files):
+    """A project folder holding the full kit's own copy (its guard.py and ownerok.py side by side): the kit's files,
+    not the project's. The lean kit runs from its installed copy, so the old copy's own needs are not new dependencies."""
+    have = set(files)
+    tops = {p.rsplit("/", 1)[0] for p in files if p.endswith("/guard.py")}
+    return [t + "/**" for t in sorted(tops) if t + "/ownerok.py" in have]
+
+
 def deps(root, files, s):
-    ex = (s or {}).get("exclude", []) if isinstance(s, dict) else []
+    ex = ((s or {}).get("exclude", []) if isinstance(s, dict) else []) + old_kit_folders(files)
     d = _Deps(root, *_own_names(root, files, ex), _req_includes(root, files))
     for p in (p for p in files if not match(p, ex)):
         low, base, parts = p.lower(), os.path.basename(p), p.split("/")
@@ -621,7 +630,7 @@ def check(cfg):
     allowed = b.get("dependencies", {})
     for k, f in sorted(dep.items()):
         if k not in allowed:
-            bad.append(f"  FAIL new dependency {k} ({f}): needs the owner's OK: python fg/rules.py --allow \"{k}\" --words \"...\"")
+            bad.append(f"  FAIL new dependency {k} ({f}): needs the owner's OK: python {ME} --allow \"{k}\" --words \"...\"")
     if bad:
         return False, f"RULES: {len(bad)} failure(s).\n" + "\n".join(bad)
     return True, f"RULES: ok ({sum(len(v) for v in ban.values())} file(s) with old counts, {len(dep)} allowed dependencies)."
@@ -635,7 +644,7 @@ def _arg_after(argv, flag):
 def _baseline_cmd(cfg, argv):
     reason = " ".join(a for a in argv if not a.startswith("--"))
     if os.path.exists(bpath(cfg)) and not reason:
-        print("RULES: a record exists; rewriting it needs a reason: fg/rules.py --baseline \"why\""); return 1
+        print("RULES: a record exists; rewriting it needs a reason: python %s --baseline \"why\"" % ME); return 1
     ban, dep = measure(cfg)
     log = (load(cfg) or {}).get("log", []) + [{"when": time.strftime("%Y-%m-%d %H:%M"), "baseline": reason or "first baseline"}]
     b = {"banned": ban, "dependencies": {k: {"file": f, "words": FIRST_WORDS} for k, f in dep.items()}, "log": log}

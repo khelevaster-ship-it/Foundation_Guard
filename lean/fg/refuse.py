@@ -528,8 +528,8 @@ def is_kit(d):
 
 
 def owner_step(w, cwd):
-    if name(w[0]) in READ_ONLY | {"sed", "git"}:
-        return None
+    if name(w[0]) in READ_ONLY | {"sed", "git"} or "--status" in w:
+        return None                                   # setup.py --status only prints the status line
     joined = " ".join(w).replace("\\", "/")
     if any(t == "--owner-yes" or t.startswith("--owner-yes=") for t in w):
         return "the owner's yes is given by the owner in their own terminal, never by a helper"
@@ -662,8 +662,9 @@ def judge_plain(text, cfg, cwd):
         if target.lower() in ("/dev/null", "nul", "$null") or "$" in target:
             continue
         p = norm(target if os.path.isabs(target) or re.match(r"^/[a-zA-Z]/", target) else os.path.join(cwd, target))
+        if not os.path.isfile(p):                       # a new file (a scratch copy) throws nothing away
+            continue
         d = os.path.dirname(p)
-        d = d if os.path.isdir(d) else norm(cwd)
         if in_project(d, cfg) and dirty(d, [p]):
             return "writing a file over with its saved version " + LOSE[3:]
     for w, part in commands(text):

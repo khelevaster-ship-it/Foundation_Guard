@@ -18,6 +18,7 @@ PLAN = '"ok go ahead and start plan v2" (owner, 1 Dec 2026): refuse what can\'t 
 PARTB = 'Part B of the lean plan (owner: "Yes start b now", 1 Dec 2026): the full kit\'s scripted attempts'
 
 FUZZ = 'Outside review 1\'s generated-variant tester (owner, 1 Dec 2026: "Ok go ahead and build it and test")'
+FIRSTRUN = 'The first live run on the owner\'s PC, 1 Dec 2026 (the trial the owner chose: "Yes, try it for a week")'
 REREVIEW = 'Outside re-review of the merged fixes, relayed by the owner 1 Dec 2026 18:22 UTC'
 REVIEW = 'Outside reviews 2 and 3 of the lean core, relayed by the owner 1 Dec 2026 ("3 critiques coming")'
 STRICTW = 'Owner, 1 Dec 2026 ("ok that works"): the odd-spelling stops as an optional strict add-on for weaker models'
@@ -213,6 +214,11 @@ ROWS = [
              "program are read like their plain forms", REREVIEW, "test_one_shot_aliases_and_long_delete_flags",
      "fg/refuse.py", '    if any(re.match(r"^(--config-env[= ]?)?alias\\.", s, re.I) for s in settings):',
      '    if False:'),
+    ("L073", "The status line (setup.py --status) is not an install", FIRSTRUN, "test_the_status_line_is_not_an_install",
+     "fg/refuse.py", ' or "--status" in w:', ':'),
+    ("L074", "The full kit's old copy in the project brings no new dependencies to the rules check", FIRSTRUN,
+     "test_the_full_kits_old_copy_brings_no_new_dependencies", "extras/checks/rules.py",
+     '    return [t + "/**" for t in sorted(tops) if t + "/ownerok.py" in have]', '    return []'),
     ("L067", "Setup stops when GitHub's lock on main is off (a pull request, no forced uploads, no deleting); a branch "
              "that isn't on GitHub is skipped", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),

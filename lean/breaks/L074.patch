@@ -1,0 +1,11 @@
+--- a/extras/checks/rules.py
++++ b/extras/checks/rules.py
+@@ -557,7 +557,7 @@
+     not the project's. The lean kit runs from its installed copy, so the old copy's own needs are not new dependencies."""
+     have = set(files)
+     tops = {p.rsplit("/", 1)[0] for p in files if p.endswith("/guard.py")}
+-    return [t + "/**" for t in sorted(tops) if t + "/ownerok.py" in have]
++    return []
+ 
+ 
+ def deps(root, files, s):
