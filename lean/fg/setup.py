@@ -13,7 +13,7 @@ What setup does:
   4. installs git's pre-push hook (.git/hooks/pre-push).
 Kit updates come as one bundle a week: setup says when the last install was, and the status line shows it.
 """
-import datetime, json, os, shutil, subprocess, sys
+import datetime, json, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.dirname(HERE)
@@ -21,7 +21,7 @@ HOME = os.path.join(os.path.expanduser("~"), ".foundationguard")
 INSTALLED = os.path.join(HOME, "kit")
 RECORD = os.path.join(HOME, "installed.json")
 MATCHER = "Bash|PowerShell|Monitor|Edit|Write|MultiEdit|NotebookEdit"
-OLD_KIT_HOOKS = ("fg/guard.py", "fg/steps.py", "fg/door.py", "fg/between.py", "fg/about.py", "fg/away.py")
+OLD_KIT = re.compile(r"(^|[\s\"'=]|PROJECT_DIR[}%]?/|\./)fg/[A-Za-z_]+\.py\b")  # the full kit's hooks: any script in the project's fg/
 
 
 def say(x):
@@ -102,7 +102,7 @@ def hook_cmd(script, *args):
 
 def is_ours(cmd):
     c = (cmd or "").replace("\\", "/")
-    return "/.foundationguard/kit/fg/" in c or any(h in c for h in OLD_KIT_HOOKS)
+    return "/.foundationguard/kit/fg/" in c or bool(OLD_KIT.search(c))
 
 
 def claude_settings(root, remove=False):

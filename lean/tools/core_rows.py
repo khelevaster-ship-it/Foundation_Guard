@@ -139,7 +139,7 @@ ROWS = [
      "test_setup_installs_the_copy_that_runs_and_the_hooks", "fg/setup.py", "    git_hook(root)\n    sys.path", "    sys.path"),
     ("L041", "Setup keeps the project's other hooks and replaces the full kit's", GATE1,
      "test_setup_keeps_other_hooks_and_replaces_the_old_kits", "fg/setup.py",
-     " or any(h in c for h in OLD_KIT_HOOKS)", ""),
+     " or bool(OLD_KIT.search(c))", ""),
     ("L042", "One status line at session start", PLAN + ": one line at session start", "test_status_is_one_line",
      "fg/setup.py", "    print(line)\n    return 0", '    print(line)\n    print("and more")\n    return 0'),
 ]

@@ -94,11 +94,15 @@ def test_setup_keeps_other_hooks_and_replaces_the_old_kits(proj, env):
     s = json.load(open(p))
     s["hooks"]["PreToolUse"].append({"matcher": "Bash", "hooks": [{"type": "command", "command": "node .claude/hooks/guard.js"},
                                                                    {"type": "command", "command": "python fg/guard.py"}]})
+    s["hooks"]["SessionStart"].append({"hooks": [{"type": "command", "command": 'py -I "$CLAUDE_PROJECT_DIR/fg/night.py" --hook'},
+                                                 {"type": "command", "command": "node .claude/hooks/readfirst.js"}]})
     json.dump(s, open(p, "w"))
     sh(proj, sys.executable, os.path.join(FG, "setup.py"), env=env)
     cmds = [h["command"] for g in json.load(open(p))["hooks"]["PreToolUse"] for h in g["hooks"]]
     assert "node .claude/hooks/guard.js" in cmds
     assert "python fg/guard.py" not in cmds
+    starts = [h["command"] for g in json.load(open(p))["hooks"]["SessionStart"] for h in g["hooks"]]
+    assert "node .claude/hooks/readfirst.js" in starts and not any("night.py" in c for c in starts)
     assert sum("refuse.py" in c for c in cmds) == 1
 
 

@@ -4,7 +4,7 @@
  
  def is_ours(cmd):
      c = (cmd or "").replace("\\", "/")
--    return "/.foundationguard/kit/fg/" in c or any(h in c for h in OLD_KIT_HOOKS)
+-    return "/.foundationguard/kit/fg/" in c or bool(OLD_KIT.search(c))
 +    return "/.foundationguard/kit/fg/" in c
  
  
