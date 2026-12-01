@@ -382,3 +382,10 @@ def test_one_shot_aliases_and_long_delete_flags(proj):
     for c in ("git -c user.name=x commit -m y", "rm --recursive --force build", "busybox ls",
               """python -c "print('a' + 'b')" """):
         assert not refused(proj, c), c
+
+
+# ---------- the first live run, 1 Dec 2026 ----------
+
+def test_the_status_line_is_not_an_install(proj):
+    assert not refused(proj, "python ~/.foundationguard/kit/fg/setup.py --status")
+    assert refused(proj, "python ~/.foundationguard/kit/fg/setup.py")

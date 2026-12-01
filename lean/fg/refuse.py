@@ -528,8 +528,8 @@ def is_kit(d):
 
 
 def owner_step(w, cwd):
-    if name(w[0]) in READ_ONLY | {"sed", "git"}:
-        return None
+    if name(w[0]) in READ_ONLY | {"sed", "git"} or "--status" in w:
+        return None                                   # setup.py --status only prints the status line
     joined = " ".join(w).replace("\\", "/")
     if any(t == "--owner-yes" or t.startswith("--owner-yes=") for t in w):
         return "the owner's yes is given by the owner in their own terminal, never by a helper"
