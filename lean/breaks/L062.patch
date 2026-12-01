@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -536,7 +536,7 @@
+@@ -538,7 +538,7 @@
          m = re.match(r"^(.*?)(setup|install|update)\.py$", t.replace("\\", "/"))
          if m:
              d = m.group(1) or "."

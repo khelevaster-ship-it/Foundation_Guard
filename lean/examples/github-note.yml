@@ -14,7 +14,7 @@ permissions:
   pull-requests: write
 env:
   KIT_REPO: https://github.com/khelevaster-ship-it/foundation_guard
-  KIT_REF: 7e4a370ba421799eb9d871b9f459c3d47d60bb09   # a full commit; a branch could move under you
+  KIT_REF: 50f0f159227012c9cbba0b5d5a6b751b87679e6b   # a full commit; a branch could move under you
 jobs:
   note:
     runs-on: ubuntu-latest

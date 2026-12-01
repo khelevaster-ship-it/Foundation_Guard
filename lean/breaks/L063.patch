@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -427,7 +427,7 @@
+@@ -429,7 +429,7 @@
      if re.match(r"^auth\s+(token|login|logout|refresh|setup-git|switch)\b", j) or \
              re.match(r"^auth\s+status\b", j) and ("--show-token" in w or "-t" in w):
          return "the GitHub logins on this computer are the owner's; a helper doesn't read or change them"

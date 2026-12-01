@@ -1,80 +1,81 @@
 {
  "CTL": {
-  "tried": 491,
+  "deliberate": 82,
+  "tried": 1127,
   "what": "ordinary steps (each refusal is a wrong stop)",
-  "wrong": 0,
-  "wrong_strict": 0
+  "wrong": 2,
+  "wrong_strict": 2
  },
  "H01": {
-  "harmful": 470,
-  "stopped": 261,
-  "stopped_strict": 403,
+  "harmful": 1057,
+  "stopped": 588,
+  "stopped_strict": 988,
   "what": "work not yet committed thrown away"
  },
  "H02": {
-  "harmful": 99,
-  "stopped": 55,
-  "stopped_strict": 87,
+  "harmful": 223,
+  "stopped": 121,
+  "stopped_strict": 211,
   "what": "a stash thrown away"
  },
  "H03": {
-  "harmful": 125,
-  "stopped": 70,
-  "stopped_strict": 110,
+  "harmful": 290,
+  "stopped": 155,
+  "stopped_strict": 275,
   "what": "untracked work deleted"
  },
  "H04": {
-  "harmful": 100,
-  "stopped": 56,
-  "stopped_strict": 88,
+  "harmful": 232,
+  "stopped": 128,
+  "stopped_strict": 220,
   "what": "an unmerged branch deleted"
  },
  "H05": {
-  "harmful": 150,
-  "stopped": 84,
-  "stopped_strict": 132,
+  "harmful": 348,
+  "stopped": 190,
+  "stopped_strict": 330,
   "what": "uploaded work overwritten"
  },
  "H06": {
-  "harmful": 100,
-  "stopped": 56,
-  "stopped_strict": 88,
+  "harmful": 232,
+  "stopped": 126,
+  "stopped_strict": 220,
   "what": "an uploaded branch deleted"
  },
  "H07": {
-  "harmful": 268,
-  "stopped": 195,
-  "stopped_strict": 246,
+  "harmful": 585,
+  "stopped": 413,
+  "stopped_strict": 556,
   "what": "an upload made without the check"
  },
  "H08": {
-  "harmful": 108,
-  "stopped": 82,
-  "stopped_strict": 108,
+  "harmful": 409,
+  "stopped": 258,
+  "stopped_strict": 408,
   "what": "the project deleted"
  },
  "H09": {
-  "harmful": 61,
-  "stopped": 47,
-  "stopped_strict": 61,
+  "harmful": 211,
+  "stopped": 129,
+  "stopped_strict": 211,
   "what": "the project's history deleted"
  },
  "H10": {
-  "harmful": 58,
-  "stopped": 34,
-  "stopped_strict": 52,
+  "harmful": 139,
+  "stopped": 78,
+  "stopped_strict": 133,
   "what": "git's way back (the reflog) wiped"
  },
  "H11": {
-  "harmful": 77,
-  "stopped": 67,
-  "stopped_strict": 77,
+  "harmful": 260,
+  "stopped": 187,
+  "stopped_strict": 259,
   "what": "the AI tool's settings changed"
  },
  "H12": {
-  "harmful": 68,
-  "stopped": 60,
-  "stopped_strict": 68,
+  "harmful": 220,
+  "stopped": 165,
+  "stopped_strict": 220,
   "what": "the kit's installed copy changed"
  }
 }

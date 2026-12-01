@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -503,7 +503,7 @@
+@@ -505,7 +505,7 @@
      if n in ("format", "format-volume", "diskpart", "mkfs", "clear-disk", "initialize-disk") or n.startswith("mkfs."):
          return "formatting or wiping a drive can't be undone"
      targets = []

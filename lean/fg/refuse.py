@@ -44,7 +44,7 @@ READ_ONLY = {"grep", "egrep", "fgrep", "rg", "ag", "cat", "type", "less", "more"
              "write-host", "sort", "uniq", "cut", "awk", "jq", "diff", "file", "stat", "test", "[", "true", ":",
              "date", "basename", "dirname", "realpath", "readlink", "which", "where", "command", "tr", "column", "nl",
              "tee"}
-PREFIX = {"env", "sudo", "nohup", "time", "nice", "exec", "builtin", "noglob", "xargs", "call", "&", "start", "npx",
+PREFIX = {"busybox", "toybox", "env", "sudo", "nohup", "time", "nice", "exec", "builtin", "noglob", "xargs", "call", "&", "start", "npx",
           "bunx", "pnpx"}
 KEYWORDS = {"if", "elif", "while", "until", "then", "do", "else", "coproc", "!"}
 WRAPPERS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell", "powershell.exe", "pwsh.exe", "cmd", "cmd.exe"}
@@ -328,6 +328,8 @@ def judge_git(w, d, cfg):
     sub, args, settings = git_args(w)
     if any(HOOKY.match(s) for s in settings):
         return HOOKS_OFF
+    if any(re.match(r"^(--config-env[= ]?)?alias\.", s, re.I) for s in settings):
+        return "a git alias can rename any step out of sight (git -c alias.x=... too); the owner sets aliases"
     flags = short_flags(args)
     if sub == "push":
         if any(a in ("--force", "--force-with-lease", "--mirror", "--delete", "--prune", "--no-verify") or
@@ -498,7 +500,7 @@ def whole_of(a, cwd):
 def judge_delete(w, cfg, cwd):
     n = name(w[0])
     flags = "".join(a[1:] for a in w[1:] if re.match(r"^-[A-Za-z]+$", a)).lower()
-    recursive = n in ("rm",) and "r" in flags or n in ("remove-item", "ri", "rmdir", "rd") and \
+    recursive = n in ("rm",) and ("r" in flags or "--recursive" in w) or n in ("remove-item", "ri", "rmdir", "rd") and \
         any(a.lower() in ("-recurse", "/s", "-r") for a in w[1:])
     if n in ("format", "format-volume", "diskpart", "mkfs", "clear-disk", "initialize-disk") or n.startswith("mkfs."):
         return "formatting or wiping a drive can't be undone"
@@ -641,6 +643,7 @@ def judge_code(text):
     if not CODE_RUNNERS.search(text):
         return None
     for chunk in [text] + heredocs(text)[1]:
+        chunk = re.sub(r"(['\"])\s*\+\s*(['\"])", "", chunk)          # '.git' + '/hooks/pre-push' is one path
         if GUARDED_TEXT.search(chunk) and CODE_WRITES.search(chunk) or re.search(r"core\.hookspath", chunk, re.I) and \
                 not re.search(r"--get|--list|--show-origin|\s-l\b", chunk):
             return "a program that writes git's hooks or settings, the kit, or the AI tool's settings changes what " \

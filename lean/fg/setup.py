@@ -168,8 +168,8 @@ def git_hook(root, remove=False):
 
 
 def github_lock(root, branches):
-    """'on', 'off' or why it can't tell: GitHub's lock on each protected branch (a pull request needed, no forced
-    upload), read with the owner's gh. The refuse list stops the usual ways round it; the lock is what nothing on
+    """'on', 'off: <what is missing>' or why it can't tell: GitHub's lock on each protected branch that exists there (a
+    pull request needed, no forced upload, no deleting), read with the owner's gh. The refuse list stops the usual ways round it; the lock is what nothing on
     this computer can skip, so setup won't finish without it."""
     url = subprocess.run(["git", "-C", root, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
     m = re.search(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(\.git)?/?$", url)
@@ -188,20 +188,32 @@ def github_lock(root, branches):
             return json.loads(p.stdout or "null"), None
         except ValueError:
             return None, "GitHub's answer wasn't readable"
+    seen = 0
     for b in branches:
+        _, err = api("repos/%s/branches/%s" % (repo, b))
+        if err and ("Not Found" in err or "404" in err):
+            continue                                  # no such branch on GitHub (a fresh settings file lists main and master)
+        if err:
+            return "couldn't ask GitHub (%s)" % err
+        seen += 1
         rules, err = api("repos/%s/rules/branches/%s" % (repo, b))
         if err:
             return "couldn't ask GitHub (%s)" % err
         kinds = {r.get("type") for r in rules or [] if isinstance(r, dict)}
-        if "pull_request" in kinds:
-            continue
-        prot, err = api("repos/%s/branches/%s/protection" % (repo, b))
-        if prot and prot.get("required_pull_request_reviews") is not None:
-            continue
-        if err and "Not Found" not in err and "not protected" not in err.lower():
-            return "couldn't read the lock on %s (%s)" % (b, err)
-        return "off"
-    return "on"
+        need = {"a pull request before merging": "pull_request" in kinds, "no forced uploads": "non_fast_forward" in kinds,
+                "no deleting the branch": "deletion" in kinds}
+        if not all(need.values()):
+            prot, perr = api("repos/%s/branches/%s/protection" % (repo, b))
+            if prot:
+                need["a pull request before merging"] |= prot.get("required_pull_request_reviews") is not None
+                need["no forced uploads"] |= not (prot.get("allow_force_pushes") or {}).get("enabled", False)
+                need["no deleting the branch"] |= not (prot.get("allow_deletions") or {}).get("enabled", False)
+            elif perr and "Not Found" not in perr and "not protected" not in perr.lower():
+                return "couldn't read the lock on %s (%s)" % (b, perr)
+        missing = [k for k, ok in need.items() if not ok]
+        if missing:
+            return "off: %s on %s" % (", ".join(missing), b)
+    return "on" if seen else "none of %s is on GitHub yet" % ", ".join(branches)
 
 
 def status():
@@ -243,14 +255,14 @@ def main(argv):
     import config as C
     cfg = C.load(root)
     lock = github_lock(root, cfg.get("protected_branches") or ["main"])
-    if lock == "off" and "--without-github-lock" not in argv:
-        say("STOPPED: GitHub's lock on %s is off, so anyone with the login could merge or overwrite it without the "
-            "checks. Turn it on in the repository's Settings > Rules (or Branches): require a pull request before "
-            "merging, and block forced uploads. Then run setup again. (A project that really has no lock: add "
-            "--without-github-lock, and know the kit's guard on this computer is then the only one.)"
-            % ", ".join(cfg.get("protected_branches") or ["main"]))
+    if lock.startswith("off") and "--without-github-lock" not in argv:
+        say("STOPPED: GitHub's lock is not fully on (missing %s), so anyone with the login could merge or overwrite "
+            "without the checks. Turn it on in the repository's Settings > Rules: require a pull request before "
+            "merging, block force pushes, and restrict deletions. Then run setup again. (A project that really has no "
+            "lock: add --without-github-lock, and know the kit's guard on this computer is then the only one.)"
+            % lock[5:])
         return 1
-    if lock not in ("on", "off"):
+    if lock != "on" and not lock.startswith("off"):
         say("couldn't check GitHub's lock on main: %s. Make sure it is on (a pull request needed before merging, "
             "no forced uploads); the refuse list alone can be got round by a determined helper." % lock)
     claude_settings(root)
