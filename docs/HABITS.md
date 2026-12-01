@@ -14,3 +14,5 @@ When the tooling is solid, the weak spot left is what you let through.
   The setup fingerprint flags any change and forces the full run.
 - **Keep three copies.** Push often (off-site copy), keep the art backed up, and keep an external-drive copy.
 - **Stop adding guard systems.** Once these are in place, add a new check when a feature ships or when something actually breaks. Don't keep building new guard systems.
+
+How to keep the plan, decisions and memory organised around the helpers: [ORGANISATION.md](ORGANISATION.md).
