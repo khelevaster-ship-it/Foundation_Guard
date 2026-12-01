@@ -10,10 +10,12 @@ def core_files():
 
 
 def test_the_core_has_no_test_switches():
-    for f in core_files():
+    extras = [os.path.join(d, f) for d, _, fs in os.walk(os.path.join(LEAN, "extras")) for f in fs if f.endswith(".py")]
+    for f in core_files() + extras:
         text = open(f, encoding="utf-8").read()
-        assert "FG_BREAK" not in text, f
-        assert not re.search(r"os\.environ\.get\(\s*['\"]FG_", text), f
+        assert not re.search(r"environ\.get\(\s*['\"]FG_BREAK|environ\[\s*['\"]FG_BREAK", text), f
+        for line in text.splitlines():           # the only mention left: the gate and the note drop it on start
+            assert "FG_BREAK" not in line or os.path.basename(f) in ("gate.py", "note.py"), (f, line)
 
 
 def test_every_break_still_fits_and_the_list_matches():

@@ -1,10 +1,10 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -201,7 +201,6 @@
-     if "--strict" in argv or "--no-strict" in argv:
-         set_strict(root, "--strict" in argv)
+@@ -254,7 +254,6 @@
+         say("couldn't check GitHub's lock on main: %s. Make sure it is on (a pull request needed before merging, "
+             "no forced uploads); the refuse list alone can be got round by a determined helper." % lock)
      claude_settings(root)
 -    git_hook(root)
-     sys.path.insert(0, os.path.join(INSTALLED, "fg"))
-     import config as C
-     unused = C.unused(C.load(root))
+     unused = C.unused(cfg)
+     if unused:
+         say("settings the lean kit doesn't use (harmless, listed so you know): " + ", ".join(unused) + ".")

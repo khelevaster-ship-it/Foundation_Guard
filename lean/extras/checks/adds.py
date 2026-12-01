@@ -25,7 +25,7 @@ import paths as P
 import weaken as W
 import addchecks as AC
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 CODE = (".py", ".gd", ".cs", ".cpp", ".cc", ".cxx", ".h", ".hpp", ".js", ".mjs", ".cjs", ".mts", ".cts", ".ts", ".tsx", ".jsx", ".go", ".java",
         ".kt", ".swift", ".rb", ".lua")
 TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test\.\w+|[^/]*[._]spec\.\w+|[^/]*\.test\.\w+)$|"
@@ -67,7 +67,7 @@ IMPORTED = re.compile(r"^\s*(?:import\s+([\w.]+)(?:\s+as\s+(\w+))?|from\s+[\w.]+
 # Two outside reviews, 12 Nov (claim C4): a new test changed what the other tests see, with no ask, by changing a shared
 # value in place rather than setting it: shared.config["value"] = 1, config.clear() after "from shared import config",
 # GlobalState.items.clear() (a Godot autoload), and in C++ a name the test didn't make, set bare (Shared = 0;).
-WIDER = lambda k: os.environ.get("FG_BREAK", "") == ""        # off under any break, so each older row is proven alone
+WIDER = lambda k: "" == ""        # off under any break, so each older row is proven alone
 CHANGES_IN_PLACE = (r"append|extend|insert|pop|remove|clear|update|setdefault|popitem|add|discard|sort|reverse|"
                     r"push_back|push_front|pop_back|pop_front|erase|remove_at|resize|fill|shuffle|merge|push|shift|"
                     r"unshift|splice|Add|AddUnique|Append|Emplace|Empty|Reset|Remove|RemoveAt|RemoveAll|RemoveSingle|"

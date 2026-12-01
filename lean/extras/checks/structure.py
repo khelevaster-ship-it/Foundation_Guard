@@ -66,7 +66,7 @@ def files(cfg, s):
                   and os.path.isfile(os.path.join(cfg["_root"], p)))
 
 
-BRK = lambda k: os.environ.get("FG_BREAK", "") == k
+BRK = lambda k: "" == k
 
 
 def _string_end(line, i, n):
@@ -249,7 +249,7 @@ NOT_FUNC = re.compile(r"^\s*(if|for|while|switch|catch|return|else|do|new|delete
 
 
 def functions_clike(lines, ext="", checks=False):
-    if os.environ.get("FG_BREAK", "") != "structure_round2":
+    if "" != "structure_round2":
         found, clean = FN.functions(lines, ext)
         return [(nm, b - a + 1) + D.tangle_clike(clean, a, b, checks) for nm, a, b in found]
     return functions_clike_v1(lines)
@@ -340,12 +340,12 @@ def py_block_end(lines, i, ind, ins):
 
 def py_defs(lines):
     """[(name, def line, signature's last line, end)] of every Python function; end is one past its last line."""
-    out, ins = [], (py_in_string(lines) if not os.environ.get("FG_BREAK", "") == "structure_fresh" else [False] * len(lines))
+    out, ins = [], (py_in_string(lines) if not "" == "structure_fresh" else [False] * len(lines))
     for i, ln in enumerate(lines):
         m = re.match(r"^(\s*)(?:async\s+)?def\s+([A-Za-z_]\w*)", ln)
         if not m or ins[i]: continue
         sig = i
-        if os.environ.get("FG_BREAK", "") != "structure_round3":                     # a signature over several lines ends where its brackets close
+        if "" != "structure_round3":                     # a signature over several lines ends where its brackets close
             depth = 0
             for k in range(i, min(len(lines), i + 40)):
                 code = re.sub(r"#.*$", "", re.sub(r"(['\"])(?:\\.|(?!\1).)*\1", "", lines[k]))
@@ -379,7 +379,7 @@ def gd_skip(lines, ins):
     skip, trim, depth, back = [], [], 0, False
     for ln, q in zip(lines, ins):
         st = ln.strip(); cont = q or depth > 0 or back
-        if os.environ.get("FG_BREAK", "") == "engine_round1": cont = q
+        if "" == "engine_round1": cont = q
         skip.append(not st or st.startswith("#") or cont); trim.append((not st or st.startswith("#")) and not cont)
         code = re.sub(r"#.*$", "", re.sub(r"(['\"])(?:\\.|(?!\1).)*\1", "", ln)) if not q else ""
         depth = max(0, depth + code.count("(") + code.count("[") + code.count("{") - code.count(")") - code.count("]") - code.count("}"))
@@ -400,7 +400,7 @@ def gd_block_end(lines, i, ind, skip, trim=None):
 def functions_gd(lines):
     """GDScript (Godot): 'func name(...)' and 'static func', after any @annotations; inner-class methods are Class.name.
     A function runs from its func line to its last code line; lambdas inside it belong to it."""
-    if os.environ.get("FG_BREAK", "") == "engine_gd": return []
+    if "" == "engine_gd": return []
     out, ins = [], py_in_string(lines)
     skip, trim = gd_skip(lines, ins); classes = []           # (indent, name) of the inner classes we are in
     for i, ln in enumerate(lines):
@@ -435,12 +435,12 @@ def blocks_gd(lines, path=""):
 
 def blocks_python(lines, path=""):
     """A Python class lives in one module, so it is named with its file: same-named classes in two modules are two classes."""
-    found, ins = [], (py_in_string(lines) if not os.environ.get("FG_BREAK", "") == "structure_fresh" else [False] * len(lines))
+    found, ins = [], (py_in_string(lines) if not "" == "structure_fresh" else [False] * len(lines))
     for i, ln in enumerate(lines):
         m = re.match(r"^(\s*)class\s+([A-Za-z_]\w*)", ln)
         if not m or ins[i]: continue
         j = py_block_end(lines, i, len(m.group(1)), ins)
-        found.append((m.group(2) if os.environ.get("FG_BREAK", "") == "structure_fresh" else f"{path}::{m.group(2)}", j - i))
+        found.append((m.group(2) if "" == "structure_fresh" else f"{path}::{m.group(2)}", j - i))
     return found
 
 
@@ -518,7 +518,7 @@ def _import_lines(raw):
 def _kit_print(s, cfg=None):
     """What a cached measurement depends on besides the file itself: this kit's measuring code, the settings, the breaks."""
     import hashlib
-    h = hashlib.sha1(os.environ.get("FG_BREAK", "").encode())
+    h = hashlib.sha1("".encode())
     for m in (__file__, FN.__file__, D.__file__):
         with open(m, "rb") as f:
             h.update(f.read())
@@ -529,7 +529,7 @@ def _kit_print(s, cfg=None):
 
 def _one_file(cfg, lines, p, s):
     """[line count, blocks, functions, code lines or None, import lines, boundary import lines] of one file's text."""
-    imp = _imports_of(cfg, p, os.environ.get("FG_BREAK", ""), list(lines)) if s.get("boundaries") else []
+    imp = _imports_of(cfg, p, "", list(lines)) if s.get("boundaries") else []
     n = len(lines) - (1 if lines and lines[-1] == "" and not BRK("structure_fresh") else 0)   # a final line break is not a line
     lines, ext = _code_view(lines, os.path.splitext(p)[1].lower(), s)
     import adds as AD
@@ -651,7 +651,7 @@ def _cycle_check(dz, bc, bad):
         bad.append(f"loop between systems {', '.join(c)}: " + "; ".join(path))
 
 
-BREAK_S = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK_S = lambda k: "" == k
 
 
 def design_check(s, base, brk):
@@ -813,7 +813,7 @@ def _growth_check(cfg, fl, s, bad, warn):
 
 def check(cfg, cached=False):
     s = dict(DEFAULTS); s.update(cfg.get("structure") or {})
-    brk = os.environ.get("FG_BREAK", "")
+    brk = ""
     fl, cl, fn = measure(cfg, s, cached); base = load_baseline(cfg, s); bad, warn = [], []
     shrunk = _shrink(cfg, s, cl, bad)
     _function_check(fn, base, s, brk, bad)
@@ -940,7 +940,7 @@ def main(argv):
     ok, rep = check(cfg); print(rep); return 0 if ok else 1
 
 
-if __name__ == "__main__" and {"--help", "-h"} & set(__import__("sys").argv[1:]) and __import__("os").environ.get("FG_BREAK") != "help_flag":
+if __name__ == "__main__" and {"--help", "-h"} & set(__import__("sys").argv[1:]) and None != "help_flag":
     print(__doc__.strip()); raise SystemExit(0)                  # v0.8.5: asking for help never runs the command
 
 if __name__ == "__main__":

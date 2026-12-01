@@ -9,7 +9,7 @@ def rel(path, root):
     try:
         r = os.path.relpath(p, root)
     except ValueError:                 # Windows: another drive (D: vs C:) is never inside the project; keep the full path
-        if os.environ.get("FG_BREAK", "") == "cross_drive":
+        if "" == "cross_drive":
             raise
         r = p
     return r.replace("\\", "/")
@@ -20,7 +20,7 @@ def shell_path(p, windows=None):
     other path, unchanged (the game's PC, 12 Nov: "cd /c/MyGameWT" was read as C:\\c\\MyGameWT, so a later write into a
     guard folder by its short name could be missed)."""
     m = re.match(r"^/([A-Za-z])(/.*)?$", p)
-    if not m or not (os.name == "nt" if windows is None else windows) or os.environ.get("FG_BREAK", "") == "git_bash_paths":
+    if not m or not (os.name == "nt" if windows is None else windows) or "" == "git_bash_paths":
         return p
     return m.group(1).upper() + ":" + (m.group(2) or "/")
 
@@ -37,7 +37,7 @@ def from_top(top, fg):
 
 def matches(path, globs):
     path = path.replace("\\", "/")
-    if os.environ.get("FG_BREAK", "") == "paths_dot":
+    if "" == "paths_dot":
         path = path.lstrip("./") if not path.startswith("..") else path       # the v0.3-v0.6 bug: ".git/..." became "git/..."
     else:
         while path.startswith("./"):

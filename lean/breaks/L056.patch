@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -367,7 +367,7 @@
+             return ("checkout -f " + LOSE) if dirty(d) else None
+         if any(a in ("-b", "-B", "--orphan", "-p", "--patch") for a in args):
+             return None                               # a new branch keeps the changes; -p asks for each piece
+-        paths = paths_after_dashes(args) or [a for a in args if not a.startswith("-")]
++        paths = paths_after_dashes(args) or (["."] if args == ["."] else [])
+         if paths and dirty(d, paths):                 # git checkout HEAD a.txt: every word may be a file it writes over
+             return "checking out files over changed ones " + LOSE[3:]
+         return None

@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -504,7 +504,7 @@
+     for a in targets:
+         a = whole_of(a, cwd)
+         p = norm(a if os.path.isabs(a) or re.match(r"^/[a-zA-Z]?(/|$)", a) else os.path.join(cwd, a))
+-        if drive_or_home(a) or drive_or_home(p) or p == cfg["_root"] or p == git_dir or p.startswith(git_dir + "/") or \
++        if drive_or_home(a) or drive_or_home(p) or p == cfg["_root"] or p == git_dir or \
+                 cfg["_root"].startswith(p + "/") or p.endswith("/.git") and in_project(os.path.dirname(p), cfg):
+             return "deleting the project, its history (.git), a drive or a home folder can't be undone"
+     return None

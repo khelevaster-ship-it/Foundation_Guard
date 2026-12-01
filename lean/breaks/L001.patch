@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -276,7 +276,7 @@
+@@ -282,7 +282,7 @@
                        "try again in a moment")
      except OSError:
          return True

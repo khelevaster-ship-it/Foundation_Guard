@@ -20,7 +20,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 HEAD = "# Written by FoundationGuard (fg/codeowners.py) from foundationguard.json. Change the settings, not this file."
 # Where tests live, in CODEOWNERS' own pattern language (a pattern without a leading / matches at any depth).
 TEST_PATTERNS = ["test_*", "*_test.*", "*.spec.*", "*Test.*", "*Tests.*", "tests/", "test/", "spec/"]

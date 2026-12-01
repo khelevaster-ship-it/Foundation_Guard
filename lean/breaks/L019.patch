@@ -1,9 +1,9 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -389,7 +389,7 @@
+@@ -409,7 +409,7 @@
              "api.github.com" in j and re.search(r"(-\w*X|--request|-Method)\s*['\"]?(PUT|POST|PATCH|DELETE)", j, re.I) and \
-             SETTINGS.search(j):
-         return "changing GitHub's protection, rulesets, people or keys is the owner's call"
+             (SETTINGS.search(j) or REF_WRITES.search(j)):
+         return "changing GitHub's protection, rulesets, people, keys or branches by a raw web call is the owner's call"
 -    if PUBLISH.match(" ".join([name(w[0])] + w[1:])):
 +    if False:
          return "publishing to the world can't be taken back; it's the owner's step"

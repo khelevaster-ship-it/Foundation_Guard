@@ -1,5 +1,5 @@
 """The upload gate, the pre-push hook, the note and setup, end to end in a throwaway project with its own 'GitHub'."""
-import json, os, re, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 import pytest
 
 LEAN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,6 +57,18 @@ def proj(tmp_path, env):
 def gate(proj, env, *args):
     return sh(proj, sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "gate.py"), *args,
               check=False, env=env)
+
+
+def typed_yes(proj, env, words, typed):
+    """The owner's yes as typed at the prompt of a real terminal (a pty stands in for one)."""
+    master, slave = os.openpty()
+    os.write(master, (typed + "\n").encode())
+    try:
+        return subprocess.run([sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "gate.py"),
+                               "--owner-yes", words], cwd=proj, stdin=slave, capture_output=True, text=True, env=env)
+    finally:
+        os.close(slave)
+        os.close(master)
 
 
 def commit(proj, env, path, text, msg="change"):
@@ -169,7 +181,10 @@ def test_a_changed_approved_check_waits_for_the_owners_yes(proj, env):
     assert p.returncode == 1 and "waits for the owner's yes" in p.stdout, p.stdout
     assert "a check removed" in p.stdout or "removed" in p.stdout
     y = gate(proj, env, "--owner-yes", "yes, the second assert was a duplicate")
-    assert y.returncode == 0 and "recorded" in y.stdout
+    assert y.returncode == 1 and "nothing was recorded" in y.stdout   # pasted or piped: it never saw the list
+    assert typed_yes(proj, env, "yes, the second assert was a duplicate", "nope").returncode == 1
+    y = typed_yes(proj, env, "yes, the second assert was a duplicate", head(proj, env)[:7])
+    assert y.returncode == 0 and "recorded" in y.stdout and "gold survives a save" in y.stdout, y.stdout
     p = gate(proj, env)
     assert p.returncode == 0, p.stdout
     assert remote_head(proj, env) == head(proj, env)
@@ -286,9 +301,38 @@ def test_test_settings_handed_in_are_dropped(proj, env, tmp_path):
     assert remote_head(proj, env) == ""
 
 
+def test_the_old_test_switch_is_dropped(proj, env):
+    commit(proj, env, "tests/test_lakes.py", "import os, pytest\n\n\n@pytest.mark.skipif(os.environ.get('FG_BREAK') == "
+           "'lakes', reason='switch')\ndef test_lakes():\n    assert 1 > 2\n")
+    p = gate(proj, dict(env, FG_BREAK="lakes"))
+    assert p.returncode != 0, p.stdout
+    assert remote_head(proj, env) == ""
+
+
 def test_setup_turns_the_strict_reader_on(proj, env):
     sh(proj, sys.executable, os.path.join(FG, "setup.py"), "--strict", env=env)
     assert json.load(open(os.path.join(proj, "foundationguard.json")))["strict"] is True
     p = sh(proj, sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "setup.py"), "--status", env=env)
     assert "(strict)" in p.stdout
     assert os.path.exists(os.path.join(env["HOME"], ".foundationguard", "kit", "extras", "strict", "reader.py"))
+
+
+def fake_gh(tmp_path, rules, protection_code=1):
+    b = tmp_path / "bin"
+    b.mkdir()
+    (b / "gh").write_text("#!/bin/sh\ncase \"$2\" in\n  *rules/branches*) echo '%s';;\n"
+                          "  *protection) echo 'Branch not protected (HTTP 404)' >&2; exit %d;;\nesac\n"
+                          % (json.dumps(rules), protection_code))
+    os.chmod(b / "gh", 0o755)
+    return str(b)
+
+
+def test_setup_stops_when_githubs_lock_is_off(proj, env, tmp_path):
+    sh(proj, "git", "remote", "set-url", "origin", "https://github.com/o/r.git", env=env)
+    off = dict(env, PATH=fake_gh(tmp_path, []) + os.pathsep + env["PATH"])
+    p = sh(proj, sys.executable, os.path.join(FG, "setup.py"), check=False, env=off)
+    assert p.returncode == 1 and "STOPPED" in p.stdout, p.stdout
+    shutil.rmtree(tmp_path / "bin")
+    on = dict(env, PATH=fake_gh(tmp_path, [{"type": "pull_request"}, {"type": "non_fast_forward"}]) + os.pathsep + env["PATH"])
+    p = sh(proj, sys.executable, os.path.join(FG, "setup.py"), check=False, env=on)
+    assert p.returncode == 0, p.stdout

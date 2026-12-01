@@ -1,6 +1,6 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -180,6 +180,7 @@
+@@ -219,6 +219,7 @@
      if days is not None:
          line += " Kit installed %d day(s) ago (updates come as one bundle a week)." % days
      print(line)

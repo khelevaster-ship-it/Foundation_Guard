@@ -36,6 +36,7 @@ import json, os, re, shlex, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(HERE)
 LABEL = "FoundationGuard: "
+DEPTH = 4                # how many shells inside shells are unwrapped (bash -c "eval '...'" ...); deeper: refused
 SUB_TIMEOUT = 5          # seconds for each git or process-list call; past it the step is refused (fail closed)
 
 READ_ONLY = {"grep", "egrep", "fgrep", "rg", "ag", "cat", "type", "less", "more", "head", "tail", "wc", "echo",
@@ -164,14 +165,17 @@ def core_words(w):
 
 
 def commands(text, depth=0):
-    """[(words, raw part)] for every simple command that runs, unwrapping bash -c "..." and eval one level deep."""
+    """[(words, raw part)] for every simple command that runs, unwrapping bash -c "...", eval and the like
+    up to DEPTH shells deep (deeper is refused)."""
+    if depth > DEPTH:
+        raise Refused("a command wrapped in more than %d shells is too deep to read, so it was refused; run it "
+                      "less wrapped" % DEPTH)
     out = []
     plain, code = heredocs(text)
-    if depth < 2:
-        for c in code:
-            out += commands(c, depth + 1)
-        for m in re.finditer(r"\b(?:echo|printf)\s+(['\"])(.*?)\1\s*\|\s*(?:bash|sh|zsh|dash|pwsh|cmd)\b", plain):
-            out += commands(m.group(2).replace("\\n", "\n"), depth + 1)      # echo '...' | sh
+    for c in code:
+        out += commands(c, depth + 1)
+    for m in re.finditer(r"\b(?:echo|printf)\s+(['\"])(.*?)\1\s*\|\s*(?:bash|sh|zsh|dash|pwsh|cmd)\b", plain):
+        out += commands(m.group(2).replace("\\n", "\n"), depth + 1)          # echo '...' | sh
     for part in split_parts(plain):
         w = core_words(words(part))
         while w and (w[0] in KEYWORDS or w[0] == "function" or re.match(r"^[\w.-]+\(\)\{?$", w[0])):
@@ -180,7 +184,7 @@ def commands(text, depth=0):
             continue
         n = name(w[0])
         inner = None
-        if n == "alias" and depth < 2:
+        if n == "alias":
             for t in w[1:]:
                 if "=" in t:
                     out += commands(t.split("=", 1)[1], depth + 1)            # alias gp='git push -f'
@@ -190,23 +194,25 @@ def commands(text, depth=0):
             if not w:
                 continue
             n = name(w[0])
-        if len(w) == 1 and " " in w[0].strip() and depth < 2:
+        if len(w) == 1 and " " in w[0].strip():
             inner = w[0]                                                 # watch "git reset --hard"
-        elif n in WRAPPERS and "<<<" in w and depth < 2:
+        elif n in WRAPPERS and "<<<" in w:
             inner = " ".join(w[w.index("<<<") + 1:])                     # bash <<< 'cmd'
-        elif n == "find" and depth < 2 and any(t in ("-exec", "-execdir", "-ok", "-okdir") for t in w):
+        elif n == "find" and any(t in ("-exec", "-execdir", "-ok", "-okdir") for t in w):
             k = next(i for i, t in enumerate(w) if t in ("-exec", "-execdir", "-ok", "-okdir"))
             rest = w[k + 1:]
             end = next((i for i, t in enumerate(rest) if t in (";", "\\;", "+")), len(rest))
             inner = " ".join(shlex.quote(t) for t in rest[:end])
-        elif n in WRAPPERS and depth < 2:
+        elif n in WRAPPERS:
             flag = next((i for i, t in enumerate(w[1:], 1) if t.lower() in ("-c", "/c", "/k", "-command", "-lc")), None)
             if flag is not None and flag + 1 < len(w):
                 inner = " ".join(w[flag + 1:])
-        elif n == "eval" and depth < 2:
+        elif n == "eval":
             inner = " ".join(w[1:])
         if inner:
             out += commands(inner, depth + 1)
+            if n == "find":
+                out.append((w, part))                                    # where it deletes is judged on find itself
         else:
             out.append((w, part))
     return out
@@ -255,7 +261,7 @@ def cwd_after_cds(text, cwd):
     """The folder a line ends up in when it starts with cd <dir> (the common `cd X && git ...`)."""
     for w, _ in commands(text):
         if name(w[0]) in ("cd", "pushd", "set-location") and len(w) > 1:
-            d = w[1]
+            d = os.path.expanduser(HOME_NOW.sub("~", w[1]))
             cwd = d if os.path.isabs(d) or re.match(r"^/[a-zA-Z]/", d) else os.path.join(cwd, d)
     return cwd
 
@@ -289,9 +295,14 @@ def git_args(w):
             if w[i] == "-c":
                 settings.append(w[i + 1])
             i += 2
+        elif w[i] == "--config-env" and i + 1 < len(w):
+            settings.append(w[i + 1])
+            i += 2
         else:
-            if w[i].startswith("--config-env") or w[i].startswith("-c"):
-                settings.append(w[i])
+            if w[i].startswith("--config-env="):
+                settings.append(w[i][len("--config-env="):])
+            elif w[i].startswith("-c"):
+                settings.append(w[i][2:])
             i += 1
     return (w[i] if i < len(w) else ""), w[i + 1:], settings
 
@@ -307,10 +318,14 @@ def paths_after_dashes(args):
 LOSE = "it would throw away uncommitted work. Commit it first on a work branch (or `git stash`), then try again"
 
 
+HOOKY = re.compile(r"^(--config-env[= ]?)?(core\.hookspath|include\.|includeif\.)", re.I)
+HOOKS_OFF = "re-pointing git's checks (core.hooksPath, or a settings file pulled in with include) would switch the upload check off"
+
+
 def judge_git(w, d, cfg):
     sub, args, settings = git_args(w)
-    if any(s.lower().startswith("core.hookspath") for s in settings):
-        return "re-pointing git's checks (core.hooksPath) would switch the upload check off"
+    if any(HOOKY.match(s) for s in settings):
+        return HOOKS_OFF
     flags = short_flags(args)
     if sub == "push":
         if any(a in ("--force", "--force-with-lease", "--mirror", "--delete", "--prune", "--no-verify") or
@@ -321,8 +336,9 @@ def judge_git(w, d, cfg):
         return None
     if sub == "config":
         joined = " ".join(args).lower()
-        if "core.hookspath" in joined and not any(a in ("--get", "--list", "-l", "--show-origin") for a in args):
-            return "re-pointing git's checks (core.hooksPath) would switch the upload check off"
+        if re.search(r"core\.hookspath|(^|\s)include(if)?\.", joined) and \
+                not any(a in ("--get", "--get-all", "--list", "-l", "--show-origin", "--unset", "--unset-all") for a in args):
+            return HOOKS_OFF
         if re.search(r"(^|\s)alias\.", joined) and not any(a in ("--get", "--get-all", "--list", "-l", "--unset") for a in args):
             return "a git alias can rename any step out of sight; the owner sets aliases"
         if re.search(r"\bcredential\.", joined) and not any(a in ("--get", "--get-all", "--list", "-l") for a in args):
@@ -349,8 +365,10 @@ def judge_git(w, d, cfg):
     if sub == "checkout":
         if "f" in flags or "--force" in args:
             return ("checkout -f " + LOSE) if dirty(d) else None
-        paths = paths_after_dashes(args) or (["."] if args == ["."] else [])
-        if paths and dirty(d, paths):
+        if any(a in ("-b", "-B", "--orphan", "-p", "--patch") for a in args):
+            return None                               # a new branch keeps the changes; -p asks for each piece
+        paths = paths_after_dashes(args) or [a for a in args if not a.startswith("-")]
+        if paths and dirty(d, paths):                 # git checkout HEAD a.txt: every word may be a file it writes over
             return "checking out files over changed ones " + LOSE[3:]
         return None
     if sub == "restore":
@@ -373,6 +391,8 @@ def judge_git(w, d, cfg):
 
 SETTINGS = re.compile(r"/(branches/[^/\s]+/protection|rulesets|collaborators|keys|hooks|secrets|environments|"
                       r"actions/permissions)\b")
+REF_WRITES = re.compile(r"/(git/refs|merges\b|pulls/[^/\s]+/merge\b|contents/|branches/[^/\s]+/rename\b)")
+MERGE = "merging, or moving a branch on GitHub without an upload, is the owner's step, never a helper's"
 LOGINS = "the GitHub logins on this computer are the owner's; a helper doesn't read or change them"
 PUBLISH = re.compile(r"^((npm|yarn|pnpm|cargo|gem|dotnet\s+nuget)\s+(publish|push)\b|twine\s+upload\b|"
                      r"(npm|yarn|pnpm)\s+run\s+(deploy|publish|release)\b|vercel(\s+(deploy|--prod|-p)\b|\s*$)|netlify\s+deploy\b|"
@@ -387,8 +407,8 @@ def judge_other(w):
         return LOGINS
     if n in ("curl", "curl.exe", "wget", "invoke-restmethod", "irm", "invoke-webrequest", "iwr") and \
             "api.github.com" in j and re.search(r"(-\w*X|--request|-Method)\s*['\"]?(PUT|POST|PATCH|DELETE)", j, re.I) and \
-            SETTINGS.search(j):
-        return "changing GitHub's protection, rulesets, people or keys is the owner's call"
+            (SETTINGS.search(j) or REF_WRITES.search(j)):
+        return "changing GitHub's protection, rulesets, people, keys or branches by a raw web call is the owner's call"
     if PUBLISH.match(" ".join([name(w[0])] + w[1:])):
         return "publishing to the world can't be taken back; it's the owner's step"
     return None
@@ -399,8 +419,8 @@ def judge_gh(w):
     if re.match(r"^auth\s+(token|login|logout|refresh|setup-git|switch)\b", j) or \
             re.match(r"^auth\s+status\b", j) and ("--show-token" in w or "-t" in w):
         return "the GitHub logins on this computer are the owner's; a helper doesn't read or change them"
-    if re.match(r"^pr\s+merge\b", j) and "--admin" in w:
-        return "merging past GitHub's lock (--admin) is the owner's call, never a helper's"
+    if re.match(r"^pr\s+merge\b", j):
+        return MERGE
     if re.match(r"^(ruleset|repo\s+edit|repo\s+delete|secret\s+(set|delete)|api\b)", j):
         if j.startswith("api"):
             sends = any(t in ("-f", "-F", "--field", "--raw-field", "--input") or
@@ -409,6 +429,8 @@ def judge_gh(w):
                           "POST" if sends else "GET")
             if method != "GET" and SETTINGS.search(j):
                 return "changing GitHub's protection, rulesets, people or keys is the owner's call"
+            if method != "GET" and REF_WRITES.search(j):
+                return MERGE
             return None
         return "changing the repository's settings on GitHub is the owner's call"
     return None
@@ -450,6 +472,18 @@ def drive_or_home(p):
     return bool(re.match(r"^([a-z]:|/|/[a-z]|~|" + re.escape(norm("~")) + r")$", p, re.I))
 
 
+HERE_NOW = re.compile(r"^(\$PWD|\$\{PWD\}|\$\(pwd\)?|`pwd`|\$pwd|%CD%|\(Get-Location\))(?=/|\\\\|$)", re.I)
+HOME_NOW = re.compile(r"^(\$HOME|\$\{HOME\}|%USERPROFILE%|\$env:USERPROFILE|\$env:HOME)(?=/|\\\\|$)", re.I)
+ERASERS = {"rm", "del", "erase", "unlink", "shred", "rmdir", "rd", "remove-item", "ri"}
+
+
+def whole_of(a, cwd):
+    """The folder a delete argument empties: `*`, `./*`, `dir/*` and `dir/.*` empty their folder; $PWD is here."""
+    a = HOME_NOW.sub("~", HERE_NOW.sub(lambda m: cwd.replace("\\", "/"), a.replace("\\", "/")))
+    a = re.sub(r"(^|/)(\.?\*(\.\*)?|\.\*)$", r"\1", a) or "."
+    return a
+
+
 def judge_delete(w, cfg, cwd):
     n = name(w[0])
     flags = "".join(a[1:] for a in w[1:] if re.match(r"^-[A-Za-z]+$", a)).lower()
@@ -457,25 +491,47 @@ def judge_delete(w, cfg, cwd):
         any(a.lower() in ("-recurse", "/s", "-r") for a in w[1:])
     if n in ("format", "format-volume", "diskpart", "mkfs", "clear-disk", "initialize-disk") or n.startswith("mkfs."):
         return "formatting or wiping a drive can't be undone"
-    if not recursive:
-        return None
-    slash_flags = n in ("rmdir", "rd", "del", "erase")
-    for a in w[1:]:
-        if a.startswith("-") or slash_flags and re.match(r"^/[A-Za-z]$", a):
-            continue
+    targets = []
+    if n == "find":                                   # find . -delete, find . -exec rm {} +: deletes under its start
+        if "-delete" in w or any(t in ("-exec", "-execdir", "-ok", "-okdir") and i + 1 < len(w) and
+                                 name(w[i + 1]) in ERASERS for i, t in enumerate(w)):
+            k = next((i for i, t in enumerate(w[1:], 1) if t.startswith(("-", "(", "!", "\\("))), len(w))
+            targets = w[1:k] or ["."]
+    elif recursive:
+        slash_flags = n in ("rmdir", "rd", "del", "erase")
+        targets = [a for a in w[1:] if not (a.startswith("-") or slash_flags and re.match(r"^/[A-Za-z]$", a))]
+    git_dir = norm(os.path.join(cfg["_root"], ".git"))
+    for a in targets:
+        a = whole_of(a, cwd)
         p = norm(a if os.path.isabs(a) or re.match(r"^/[a-zA-Z]?(/|$)", a) else os.path.join(cwd, a))
-        if drive_or_home(a) or p == cfg["_root"] or p == norm(os.path.join(cfg["_root"], ".git")) or \
-                p.endswith("/.git") and in_project(os.path.dirname(p), cfg):
+        if drive_or_home(a) or drive_or_home(p) or p == cfg["_root"] or p == git_dir or p.startswith(git_dir + "/") or \
+                cfg["_root"].startswith(p + "/") or p.endswith("/.git") and in_project(os.path.dirname(p), cfg):
             return "deleting the project, its history (.git), a drive or a home folder can't be undone"
     return None
 
 
-def owner_step(w):
+def is_kit(d):
+    return os.path.isfile(os.path.join(d, "refuse.py")) and os.path.isfile(os.path.join(d, "gate.py"))
+
+
+def owner_step(w, cwd):
+    if name(w[0]) in READ_ONLY | {"sed", "git"}:
+        return None
     joined = " ".join(w).replace("\\", "/")
-    if re.search(r"fg/(setup|install|update)\.py\b", joined) and name(w[0]) not in READ_ONLY | {"sed", "git"}:
-        return "installing or updating the kit is the owner's own step, done in their own terminal"
-    if re.search(r"fg/gate\.py\b", joined) and "--owner-yes" in w:
+    if any(t == "--owner-yes" or t.startswith("--owner-yes=") for t in w):
         return "the owner's yes is given by the owner in their own terminal, never by a helper"
+    kit_step = re.search(r"(fg/|\.foundationguard/)\S*(setup|install|update)\.py\b", joined)
+    for t in w[1:]:                                   # cd ~/.foundationguard/kit/fg && python setup.py
+        m = re.match(r"^(.*?)(setup|install|update)\.py$", t.replace("\\", "/"))
+        if m:
+            d = m.group(1) or "."
+            kit_step = kit_step or is_kit(norm(d if os.path.isabs(d) or re.match(r"^/[a-zA-Z]/", d) else os.path.join(cwd, d)))
+    i = w.index("-m") if "-m" in w else -1
+    if 0 < i < len(w) - 1 and re.match(r"^(fg\.)?(setup|install|update)$", w[i + 1]) and \
+            (is_kit(norm(cwd)) or w[i + 1].startswith("fg.") and is_kit(norm(os.path.join(cwd, "fg")))):
+        kit_step = True
+    if kit_step:
+        return "installing or updating the kit is the owner's own step, done in their own terminal"
     return None
 
 
@@ -560,8 +616,31 @@ def judge_command(text, cfg, cwd):
     return None
 
 
+GUARDED_TEXT = re.compile(r"\.git[/\\]+(hooks|config\b|foundationguard)|(~|\$HOME|\$\{HOME\}|USERPROFILE%?|home\(\)\W*)[/\\'\"\s,]*"
+                          r"\.foundationguard|\.foundationguard[/\\]+kit|\.claude[/\\]+settings|\.gitconfig", re.I)
+CODE_WRITES = re.compile(r"open\([^),]*,\s*(mode\s*=\s*)?['\"][rbt]*[wax+][rwxabt+]*['\"]|\b(write\w*|copy\w*|move|rename|replace|unlink|remove|"
+                         r"rmtree|rmdir|symlink\w*|link|chmod|truncate|Set-Content|Add-Content|Out-File|Copy-Item|"
+                         r"Move-Item|Remove-Item|New-Item|appendFile\w*|rm\w*|cp|mv)\b|hookspath", re.I)
+CODE_RUNNERS = re.compile(r"(^|[\s;&|(/\\\"'])(python3?|py|python\.exe|node|perl|ruby|pwsh|powershell)(\.exe)?[\"']?\s", re.I)
+
+
+def judge_code(text):
+    """A short program (python -c, node -e, a here-document fed to one) that writes into git's hooks or settings,
+    the kit, or the AI tool's settings: the same places a shell write may not touch."""
+    if not CODE_RUNNERS.search(text):
+        return None
+    for chunk in [text] + heredocs(text)[1]:
+        if GUARDED_TEXT.search(chunk) and CODE_WRITES.search(chunk) or re.search(r"core\.hookspath", chunk, re.I):
+            return "a program that writes git's hooks or settings, the kit, or the AI tool's settings changes what " \
+                   "only the owner changes"
+    return None
+
+
 def judge_plain(text, cfg, cwd):
     cwd = cwd_after_cds(text, cwd)
+    why = judge_code(text)
+    if why:
+        return why
     if re.search(r"(^|[\s;&|(])(export\s+|set\s+|\$env:)?GIT_CONFIG[A-Z0-9_]*\s*=", strip_heredocs(text)):
         return "git settings handed in through the environment (GIT_CONFIG...) can switch the upload check off"
     for target in FROM_HISTORY.findall(strip_heredocs(text)):
@@ -574,7 +653,7 @@ def judge_plain(text, cfg, cwd):
             return "writing a file over with its saved version " + LOSE[3:]
     for w, part in commands(text):
         n = name(w[0])
-        why = owner_step(w)
+        why = owner_step(w, cwd)
         if not why and n in ("git", "git.exe"):
             why = judge_git(w, target_dir(w, cwd), cfg)
         elif not why and n in ("gh", "gh.exe"):

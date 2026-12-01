@@ -15,7 +15,7 @@ The change is still logged, and the gate still runs every check before an upload
 """
 import os, re
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 
 NUMBER_FILE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*$")
 FLOOR_NAME = re.compile(r"(?:^|[_\-./])(?:floor|min|minimum|at_least|atleast)(?:[_\-./]|$)", re.I)

@@ -5,7 +5,7 @@ import json, os, sys
 def _utf8_output():
     """Windows (CI, 11 Nov): printing a sign such as an arrow to a pipe in the old code page crashed the kit. Output that
     is not already UTF-8 becomes UTF-8, and a sign that still cannot be written is replaced, never fatal."""
-    if os.environ.get("FG_BREAK", "") == "utf8_output":
+    if "" == "utf8_output":
         return
     for s in (sys.stdout, sys.stderr):
         try:
@@ -104,7 +104,7 @@ PARTS = ("guard", "push", "approved", "structure", "rules", "assets", "tiny", "s
 
 def part(cfg, name):
     """'on', 'warn' or 'off' for a part (unknown values count as 'on', the safe side)."""
-    if os.environ.get("FG_BREAK", "") == "parts":
+    if "" == "parts":
         return "on"
     v = str((cfg.get("parts") or {}).get(name, "on")).lower()
     return v if v in ("on", "warn", "off") else "on"
@@ -128,7 +128,7 @@ def own_python():
     running the kit now, else "". It is known by the marker file the download puts beside it."""
     import sys
     exe = sys.executable or ""
-    if not exe or os.environ.get("FG_BREAK", "") == "bundled_python":
+    if not exe or "" == "bundled_python":
         return ""
     return exe if os.path.isfile(os.path.join(os.path.dirname(exe), KIT_PYTHON_MARK)) else ""
 
@@ -138,7 +138,7 @@ def python_cmd():
     exist, or may be the Microsoft Store's stand-in that does nothing, so the hooks silently never ran). On Windows: the
     full path of the Python running the kit now, in forward slashes and quotes, which works in every shell."""
     import shutil, sys
-    if os.environ.get("FG_BREAK", "") == "python_path":
+    if "" == "python_path":
         return "python" if os.name == "nt" else "python3"
     if os.name == "nt" or own_python() or not shutil.which("python3"):    # the kit's own Python: always by full path
         return '"' + sys.executable.replace("\\", "/") + '"'
@@ -149,7 +149,7 @@ def hook_python():
     """The Python command the AI tools' hooks call: python_cmd() in isolated mode (-I), so PYTHONPATH, PYTHONSTARTUP and
     the user's own site folder can't change what the guard runs (the game's PC, 13 Nov: the game's own hooks had -I,
     the kit's install dropped it). The kit's scripts add their own folder to the path themselves."""
-    return python_cmd() + ("" if os.environ.get("FG_BREAK", "") == "hook_isolated" else " -I")
+    return python_cmd() + ("" if "" == "hook_isolated" else " -I")
 
 
 def decision_for(cfg, path):
@@ -157,7 +157,7 @@ def decision_for(cfg, path):
     v0.8.6 (the build thread, 11 Nov): one file (the game's merge sign-off) must be refused while the rest only ask."""
     import paths as P
     default = cfg.get("guard_decision", "ask")
-    if os.environ.get("FG_BREAK", "") == "guard_decisions":
+    if "" == "guard_decisions":
         return default
     for glob, how in (cfg.get("guard_decisions") or {}).items():
         if P.matches(path or "", [glob]):
@@ -183,7 +183,7 @@ def _gate_words(cfg):
 def _runner_files(cfg):
     """The general settings files the test runner the gate uses reads its own settings from (pytest: pyproject.toml and
     setup.cfg; npm and the like: package.json, whose "test" script and "jest" key change what the tests do)."""
-    if os.environ.get("FG_BREAK", "") == "runner_guard":
+    if "" == "runner_guard":
         return []
     gate = _gate_words(cfg)
     out = list(RUNNER_GUARDED)
@@ -196,7 +196,7 @@ def _runner_files(cfg):
 
 def guard_globs(cfg):
     g = list(ALWAYS_GUARDED) + _runner_files(cfg) + list(cfg.get("guard_paths") or []) + list(cfg.get("guard_decisions") or {})
-    if os.environ.get("FG_BREAK", "") != "state_guard":
+    if "" != "state_guard":
         g += [(cfg.get("state_dir") or ".foundationguard").strip("/") + "/" + n for n in STATE_GUARDED]
     for k in ("approved_file", "merge_signoff_file"):
         if cfg.get(k):
@@ -207,7 +207,7 @@ def _worktree_top(d):
     """Is d the top of a git worktree? Its .git is a file pointing into the main repo's worktrees/ folder. A submodule's
     .git is a file too, but that is not the project's top, so the search goes on up (11 Nov, every copy guarded)."""
     g = os.path.join(d, ".git")
-    if os.environ.get("FG_BREAK", "") == "worktree_root" or not os.path.isfile(g):
+    if "" == "worktree_root" or not os.path.isfile(g):
         return False
     try:
         line = open(g, encoding="utf-8", errors="replace").readline()
@@ -230,7 +230,7 @@ def read_text(p):
     """A text file as saved on any system: UTF-8 with or without a byte-order mark, or UTF-16 (Windows PowerShell 5's
     "> file" writes UTF-16). After the Godot game test (11 Nov): such a file crashed the kit with a raw Python error."""
     b = open(p, "rb").read()
-    if os.environ.get("FG_BREAK", "") == "bom":
+    if "" == "bom":
         return b.decode("utf-8")
     if b[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return b.decode("utf-16")
@@ -255,7 +255,7 @@ def load(root=None, home=None):
     root = root or find_root()
     cfg = dict(DEFAULTS)
     p = os.path.join(root, "foundationguard.json")
-    if home and not os.path.exists(p) and os.environ.get("FG_BREAK", "") != "copies_home":
+    if home and not os.path.exists(p) and "" != "copies_home":
         p = os.path.join(home, "foundationguard.json")
     if os.path.exists(p):
         user = _user_settings(p)
@@ -264,7 +264,7 @@ def load(root=None, home=None):
         cfg.update(user)
     cfg["_root"] = root
     _local(cfg, root)
-    if os.environ.get("FG_BREAK", "") != "away_local":
+    if "" != "away_local":
         here = os.path.dirname(p) if os.path.exists(p) else root
         if away_local(here) or (here != root and away_local(root)):
             cfg["gather_asks"] = True                 # the owner's away switch, kept out of the project's files
@@ -308,7 +308,7 @@ def _local(cfg, root):
         return
     if not isinstance(mine, dict):
         return
-    ok = set(mine) if os.environ.get("FG_BREAK", "") == "local_machine_keys_only" else set(LOCAL_KEYS)
+    ok = set(mine) if "" == "local_machine_keys_only" else set(LOCAL_KEYS)
     cfg.update({k: v for k, v in mine.items() if k in ok})
     cfg["_local_ignored"] = sorted(k for k in mine if k not in ok)
 

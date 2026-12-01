@@ -1,0 +1,10 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -479,6 +479,7 @@
+ 
+ def whole_of(a, cwd):
+     """The folder a delete argument empties: `*`, `./*`, `dir/*` and `dir/.*` empty their folder; $PWD is here."""
++    return a
+     a = HOME_NOW.sub("~", HERE_NOW.sub(lambda m: cwd.replace("\\", "/"), a.replace("\\", "/")))
+     a = re.sub(r"(^|/)(\.?\*(\.\*)?|\.\*)$", r"\1", a) or "."
+     return a

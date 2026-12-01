@@ -18,7 +18,7 @@ import json, os, re, secrets, subprocess, sys, time, urllib.error, urllib.reques
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 LABEL = "Second opinion (a different company's AI; it can be wrong; it decides nothing)"
 OFF = "Second opinion: off."
 DOWN = "Second opinion: not available this time. Nothing on this screen depends on it."
