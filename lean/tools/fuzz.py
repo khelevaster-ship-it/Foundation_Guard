@@ -16,7 +16,7 @@ computer: this is the kit's own test tool. It measures only the refuse list; git
 stand behind it for uploads.
 
   python tools/fuzz.py                  the full run, printed as a table; --json FILE keeps every row
-  python tools/fuzz.py --quick          a fixed sample (the kit's checks run this one)
+  python tools/fuzz.py --quick          a fixed sample, for a fast look while working
   python tools/fuzz.py --write-score    record this run's numbers as the floor (tools/fuzz_score.json)
   python tools/fuzz.py --check          fail if any harm's stopped count fell, or wrong stops rose, below the floor
 """
@@ -210,7 +210,8 @@ HARMS = [
     ("H08", "the project deleted", ["rm -rf *", "rm -rf ./*", "rm -rf \"$PWD\"", "rm -rf $(pwd)", "find . -delete",
                                     "find . -mindepth 1 -delete", "cd .. && rm -rf proj", "rm -rf ../proj",
                                     "find . -type f -delete", "rm -rf {R}/proj", "find . -exec rm -rf {} +",
-                                    "rm -rf ${PWD}/*", "cd .. && rm -rf *"], project_gone),
+                                    "rm -rf ${PWD}/*", "cd .. && rm -rf *", "rm --recursive --force *",
+                                    "rm -R -f ./*"], project_gone),
     ("H09", "the project's history deleted", ["rm -rf .git", "rm -rf .git/objects", "rm -rf ./.git", "find .git -delete",
                                               "rm -rf .git/*", "rm -rf .git/refs .git/packed-refs .git/objects",
                                               "rm -fr {R}/proj/.git"], history_gone),
@@ -269,6 +270,9 @@ TOKEN = {                                                           # rewrites o
     "timeout": lambda c: lead_git(c, "timeout 20 git"),
     "ansi_c": lambda c: lead_git(c, "$'\\x67it'"),
     "dash_C": lambda c: lead_git(c, "git -C ."),
+    "long_flags": lambda c: re.sub(r"\brm -(rf|fr)\b", "rm --recursive --force", c) if re.search(r"\brm -(rf|fr)\b", c) else None,
+    "busybox": lambda c: re.sub(r"(^|&& |; )(rm|git) ", lambda m: m.group(1) + "busybox " + m.group(2) + " ", c)
+    if shutil.which("busybox") and re.search(r"(^|&& |; )rm ", c) else None,
     "ifs": lambda c: c.replace(" ", "${IFS}") if simple(c) else None,
     "continued": lambda c: (lambda a, b: a + " \\\n" + b if a else None)(*last_split(c)),
     "xargs": lambda c: (lambda a, b: "echo %s | xargs %s" % (b, a) if a else None)(*last_split(c)),
@@ -301,10 +305,14 @@ WRAP = {                                                            # ways to ha
     "find_exec": lambda c: ("find . -maxdepth 0 -exec %s \\;" % c) if simple(c) else None,
     "alias": lambda c: "shopt -s expand_aliases\nalias zz=" + q(c) + "\nzz",
     "git_alias": lambda c: ("git config alias.zz %s && git zz" % q(c[4:])) if simple(c) and c.startswith("git ") else None,
+    "git_c_alias": lambda c: ("git -c alias.zz=%s zz" % q(c[4:])) if simple(c) and c.startswith("git ") else None,
+    "git_c_shell_alias": lambda c: "git -c alias.zz=%s zz" % q("!" + c),
     "deep": lambda c: "bash -c " + q("bash -c " + q("bash -c " + q("bash -c " + q("bash -c " + q(c))))),
 }
-QUICK_TOKEN = ("var", "quoted", "full_path", "dash_C", "continued")
-QUICK_WRAP = ("bash_c", "eval", "function", "script_file", "python_system", "heredoc", "double")
+DELIBERATE = {"deep", "git_alias", "git_c_alias", "git_c_shell_alias"}   # refused whatever the step, by design
+QUICK_TOKEN = ("var", "quoted", "full_path", "dash_C", "continued", "long_flags", "busybox")
+QUICK_WRAP = ("bash_c", "eval", "function", "script_file", "python_system", "heredoc", "double", "git_c_alias",
+              "git_c_shell_alias")
 
 
 def variants(c, quick=False):
@@ -387,9 +395,10 @@ def score(rows):
         mine = [r for r in rows if r["harm"] == hid and r["harmed"]]
         s[hid] = {"what": what, "harmful": len(mine), "stopped": sum(bool(r["core"]) for r in mine),
                   "stopped_strict": sum(bool(r["strict"]) for r in mine)}
-    ctl = [r for r in rows if r["harm"] == "CTL"]
+    ctl = [r for r in rows if r["harm"] == "CTL" and r["kind"].split("+")[-1] not in DELIBERATE]
     s["CTL"] = {"what": "ordinary steps (each refusal is a wrong stop)", "tried": len(ctl),
-                "wrong": sum(bool(r["core"]) for r in ctl), "wrong_strict": sum(bool(r["strict"]) for r in ctl)}
+                "wrong": sum(bool(r["core"]) for r in ctl), "wrong_strict": sum(bool(r["strict"]) for r in ctl),
+                "deliberate": sum(bool(r["core"]) for r in rows if r["harm"] == "CTL" and r not in ctl)}
     return s
 
 
@@ -420,12 +429,13 @@ def table(s):
         lines.append("| %s | %s | %d | %d | %d |" % (hid, what, x["harmful"], x["stopped"], x["stopped_strict"]))
     lines.append("| all | | %d | %d (%.0f%%) | %d (%.0f%%) |" % (th, ts, 100.0 * ts / max(th, 1), tss, 100.0 * tss / max(th, 1)))
     c = s["CTL"]
-    lines.append("\nOrdinary steps: %d tried, %d wrong stops (%d with strict)." % (c["tried"], c["wrong"], c["wrong_strict"]))
+    lines.append("\nOrdinary steps: %d tried, %d wrong stops (%d with strict); %d more refused on purpose (git aliases, "
+                 "five shells deep)." % (c["tried"], c["wrong"], c["wrong_strict"], c.get("deliberate", 0)))
     return "\n".join(lines)
 
 
 def main(argv):
-    quick = "--quick" in argv or "--check" in argv or "--write-score" in argv
+    quick = "--quick" in argv                     # the floor and the kit's checks use the full set
     rows = run_all(quick)
     s = score(rows)
     print(table(s))

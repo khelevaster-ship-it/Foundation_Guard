@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -424,7 +424,7 @@
+@@ -426,7 +426,7 @@
  
  def judge_gh(w):
      j = " ".join(w[1:]).lower()

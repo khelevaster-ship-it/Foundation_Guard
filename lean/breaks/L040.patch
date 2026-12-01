@@ -1,6 +1,6 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -254,7 +254,6 @@
+@@ -266,7 +266,6 @@
          say("couldn't check GitHub's lock on main: %s. Make sure it is on (a pull request needed before merging, "
              "no forced uploads); the refuse list alone can be got round by a determined helper." % lock)
      claude_settings(root)

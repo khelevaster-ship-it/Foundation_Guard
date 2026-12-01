@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -653,7 +653,7 @@
+@@ -656,7 +656,7 @@
      why = judge_code(text)
      if why:
          return why

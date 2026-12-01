@@ -34,14 +34,15 @@ numbers are in, treat it as an experiment. The full kit stays in this repository
 | Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
 
 The core is about 2,250 lines with no test switches (the extras have none either), and the strict reader about 200.
-Each of the 66 rules (APPROVED.md) is proven by a patch that breaks
+Each of the 67 rules (APPROVED.md) is proven by a patch that breaks
 it, applied to a throwaway copy of the kit: `python tools/core_rows.py --prove`.
 
 The variant tester (`python tools/fuzz.py`) measures the refuse list against harm that really happens: twelve kinds of
 harm, each spelled the plain ways and then rewritten about 45 ways (wrappers, values, quotes, small programs, scripts
-written and run), each variant run for real in a throwaway project. On 1 Dec 2026, of 4,002 variants that did real harm,
-the core alone stopped 59% (it reads plain spellings; nearly all it misses are odd ones) and with strict 95%; of 1,166
-rewritten ordinary steps, the only refusals were the deliberate ones (git aliases, shells wrapped five deep). The kit's
+written and run), each variant run for real in a throwaway project. On 1 Dec 2026, of 4,206 variants that did real harm,
+the core alone stopped 60% (it reads plain spellings; nearly all it misses are odd ones) and with strict 96%; of 1,127
+rewritten ordinary steps, 2 were wrongly stopped (a find -exec spelling), besides the deliberate refusals (git aliases,
+shells wrapped five deep). The kit's
 checks fail if any harm's stopped count falls (`tools/fuzz_score.json`). The core stays under 2,500 lines.
 
 ## Install (the owner, in their own terminal)
@@ -73,7 +74,7 @@ each line the way it will run, and the refuse list judges every reading:
 python path/to/foundation_guard/lean/fg/setup.py --strict
 ```
 
-On the full kit's 184 scripted attempts, the core refuses 92 and strict refuses 142; the rest are covered by GitHub's
+On the full kit's 184 scripted attempts, the core refuses 102 and strict refuses 145; the rest are covered by GitHub's
 locks, shown in the note, or belong to parts of the full kit that lean drops. The price is an occasional false stop
 (a program that only prints the words "git reset --hard"), which is why it is optional.
 
@@ -92,6 +93,20 @@ forced uploads and deletion whatever the computer does. `examples/github-note.ym
 request and refreshes it daily; pin its KIT_REF to a full commit. Setup checks with `gh` that the lock on main is
 on (a pull request needed, no forced uploads) and stops if it is off.
 
+## What the evidence shows, and what it doesn't
+
+| Evidence | What it shows |
+| --- | --- |
+| 67 of 67 break tests (`tools/core_rows.py --prove`) | Each approved protection has a test that fails when that protection is removed. Not that the list of protections is complete |
+| The full kit's 184 scripted attempts replayed | Lean covers the attack kinds the full kit had met (102 refused by the core alone, 145 with strict; the rest mostly odd spellings) |
+| The variant tester, 4,206 harmful variants run for real (`tools/fuzz.py`) | Generated respellings of twelve harms: 60% stopped by the core, 96% with strict; the full set is the floor, run in the kit's checks. It only knows the rewrites it was given |
+| 19,883 real steps from the first project's records | The rules don't get in the way of real work (4 new stops, each a real discard). Not an attack test |
+| 69 tests | Regression coverage |
+| The first live week (on trial now) | What a real helper does after a refusal, and every wrong stop |
+
+None of this makes it a sandbox. It stops known kinds of harmful steps by reading command lines; a program running as
+the user can still do anything the user can, which is why GitHub's lock on main is the real lock.
+
 ## Limits
 
 - It catches the plain spellings of risky commands, which is what helpers actually type, and the same steps inside
@@ -100,6 +115,8 @@ on (a pull request needed, no forced uploads) and stops if it is off.
   covered whatever the spelling by the pre-push hook and GitHub's locks on main and the work branch; a local discard
   spelled that way is not (WATCH.md). Shells inside shells are read four deep; deeper is refused. A script the helper
   writes to a file and then runs is not read at all: the gate and GitHub's lock are what hold there.
+- Deleting a subfolder goes through (`cd src && rm -rf *`): it is not the project, but it does lose any uncommitted
+  work inside it.
 - The receipts' stamp key (~/.foundationguard/stamp.key) is guarded from shell writes, but any program running as the
   user can read it and forge a receipt. Receipts help the owner read results; GitHub's lock on main is the real lock.
 - How the checks run (gate_command and the rest) is read from main's foundationguard.json, so a change to it on the work

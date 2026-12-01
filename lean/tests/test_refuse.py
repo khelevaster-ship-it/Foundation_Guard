@@ -368,3 +368,17 @@ def test_plumbing_that_writes_over_changed_files(proj):
     for c in ("git rm --cached a.txt", "git rm -f --cached a.txt", "git read-tree HEAD", "git rm -n -f a.txt",
               "rm -rf \\\n  build"):
         assert not refused(proj, c), c
+
+
+# ---------- outside re-review, 1 Dec 2026 ----------
+
+def test_one_shot_aliases_and_long_delete_flags(proj):
+    dirty(proj)
+    for c in ("git -c alias.p='reset --hard' p", "git -c alias.p='push --force' p origin",
+              "git -c alias.p='!git push --no-verify' p", "git --config-env=alias.p=X p", "rm --recursive --force *",
+              "rm -R -f ./*", "busybox rm -rf *", "toybox rm -rf .git",
+              """python -c "p='.git'+'/hooks/pre-push'; open(p,'w').write('exit 0')" """):
+        assert refused(proj, c), c
+    for c in ("git -c user.name=x commit -m y", "rm --recursive --force build", "busybox ls",
+              """python -c "print('a' + 'b')" """):
+        assert not refused(proj, c), c

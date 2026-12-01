@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -369,7 +369,7 @@
+@@ -371,7 +371,7 @@
              return ("checkout -f " + LOSE) if dirty(d) else None
          if any(a in ("-b", "-B", "--orphan", "-p", "--patch") for a in args):
              return None                               # a new branch keeps the changes; -p asks for each piece

@@ -1,11 +1,11 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -243,7 +243,7 @@
+@@ -255,7 +255,7 @@
      import config as C
      cfg = C.load(root)
      lock = github_lock(root, cfg.get("protected_branches") or ["main"])
--    if lock == "off" and "--without-github-lock" not in argv:
+-    if lock.startswith("off") and "--without-github-lock" not in argv:
 +    if False and "--without-github-lock" not in argv:
-         say("STOPPED: GitHub's lock on %s is off, so anyone with the login could merge or overwrite it without the "
-             "checks. Turn it on in the repository's Settings > Rules (or Branches): require a pull request before "
-             "merging, and block forced uploads. Then run setup again. (A project that really has no lock: add "
+         say("STOPPED: GitHub's lock is not fully on (missing %s), so anyone with the login could merge or overwrite "
+             "without the checks. Turn it on in the repository's Settings > Rules: require a pull request before "
+             "merging, block force pushes, and restrict deletions. Then run setup again. (A project that really has no "

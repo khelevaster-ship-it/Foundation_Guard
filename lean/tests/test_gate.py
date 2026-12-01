@@ -319,9 +319,12 @@ def test_setup_turns_the_strict_reader_on(proj, env):
 
 def fake_gh(tmp_path, rules, protection_code=1):
     b = tmp_path / "bin"
+    shutil.rmtree(b, ignore_errors=True)
     b.mkdir()
-    (b / "gh").write_text("#!/bin/sh\ncase \"$2\" in\n  *rules/branches*) echo '%s';;\n"
-                          "  *protection) echo 'Branch not protected (HTTP 404)' >&2; exit %d;;\nesac\n"
+    (b / "gh").write_text("#!/bin/sh\ncase \"$2\" in\n  */rules/branches/*) echo '%s';;\n"
+                          "  */protection) echo 'Branch not protected (HTTP 404)' >&2; exit %d;;\n"
+                          "  */branches/main) echo '{}';;\n"
+                          "  */branches/*) echo 'Not Found (HTTP 404)' >&2; exit 1;;\nesac\n"
                           % (json.dumps(rules), protection_code))
     os.chmod(b / "gh", 0o755)
     return str(b)
@@ -329,10 +332,15 @@ def fake_gh(tmp_path, rules, protection_code=1):
 
 def test_setup_stops_when_githubs_lock_is_off(proj, env, tmp_path):
     sh(proj, "git", "remote", "set-url", "origin", "https://github.com/o/r.git", env=env)
-    off = dict(env, PATH=fake_gh(tmp_path, []) + os.pathsep + env["PATH"])
-    p = sh(proj, sys.executable, os.path.join(FG, "setup.py"), check=False, env=off)
-    assert p.returncode == 1 and "STOPPED" in p.stdout, p.stdout
-    shutil.rmtree(tmp_path / "bin")
-    on = dict(env, PATH=fake_gh(tmp_path, [{"type": "pull_request"}, {"type": "non_fast_forward"}]) + os.pathsep + env["PATH"])
-    p = sh(proj, sys.executable, os.path.join(FG, "setup.py"), check=False, env=on)
-    assert p.returncode == 0, p.stdout
+    cfg = os.path.join(proj, "foundationguard.json")
+    c = json.load(open(cfg))
+    c["protected_branches"] = ["main", "master"]                       # master isn't on GitHub: skipped, not "off"
+    json.dump(c, open(cfg, "w"))
+    setup = lambda rules: sh(proj, sys.executable, os.path.join(FG, "setup.py"), check=False,
+                             env=dict(env, PATH=fake_gh(tmp_path, rules) + os.pathsep + env["PATH"]))
+    for rules in ([], [{"type": "pull_request"}], [{"type": "pull_request"}, {"type": "deletion"}]):
+        p = setup(rules)
+        assert p.returncode == 1 and "STOPPED" in p.stdout, (rules, p.stdout)
+    assert "no forced uploads" in setup([{"type": "pull_request"}]).stdout
+    p = setup([{"type": "pull_request"}, {"type": "non_fast_forward"}, {"type": "deletion"}])
+    assert p.returncode == 0 and "STOPPED" not in p.stdout, p.stdout

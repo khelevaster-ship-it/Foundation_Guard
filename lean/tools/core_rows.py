@@ -18,6 +18,7 @@ PLAN = '"ok go ahead and start plan v2" (owner, 1 Dec 2026): refuse what can\'t 
 PARTB = 'Part B of the lean plan (owner: "Yes start b now", 1 Dec 2026): the full kit\'s scripted attempts'
 
 FUZZ = 'Outside review 1\'s generated-variant tester (owner, 1 Dec 2026: "Ok go ahead and build it and test")'
+REREVIEW = 'Outside re-review of the merged fixes, relayed by the owner 1 Dec 2026 18:22 UTC'
 REVIEW = 'Outside reviews 2 and 3 of the lean core, relayed by the owner 1 Dec 2026 ("3 critiques coming")'
 STRICTW = 'Owner, 1 Dec 2026 ("ok that works"): the odd-spelling stops as an optional strict add-on for weaker models'
 
@@ -208,8 +209,13 @@ ROWS = [
     ("L071", "Strict: ${IFS}, echo ... | xargs, the line inside bash -c or eval, and a script written and run on the same "
              "line are read", FUZZ, "test_wrapped_values_xargs_and_scripts_on_the_line", "extras/strict/reader.py",
      "    if RUNS_FILE.search(t):", "    if False:"),
-    ("L067", "Setup stops when GitHub's lock on main is off", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
-     "fg/setup.py", '    if lock == "off" and', '    if False and'),
+    ("L072", "A one-shot git -c alias.*, rm --recursive / -R, busybox rm, and a path split across strings in a short "
+             "program are read like their plain forms", REREVIEW, "test_one_shot_aliases_and_long_delete_flags",
+     "fg/refuse.py", '    if any(re.match(r"^(--config-env[= ]?)?alias\\.", s, re.I) for s in settings):',
+     '    if False:'),
+    ("L067", "Setup stops when GitHub's lock on main is off (a pull request, no forced uploads, no deleting); a branch "
+             "that isn't on GitHub is skipped", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
+     "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),
     ("L042", "One status line at session start", PLAN + ": one line at session start", "test_status_is_one_line",
      "fg/setup.py", "    print(line)\n    return 0", '    print(line)\n    print("and more")\n    return 0'),
 ]
