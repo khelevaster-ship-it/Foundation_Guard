@@ -92,6 +92,20 @@ forced uploads and deletion whatever the computer does. `examples/github-note.ym
 request and refreshes it daily; pin its KIT_REF to a full commit. Setup checks with `gh` that the lock on main is
 on (a pull request needed, no forced uploads) and stops if it is off.
 
+## What the evidence shows, and what it doesn't
+
+| Evidence | What it shows |
+| --- | --- |
+| 66 of 66 break tests (`tools/core_rows.py --prove`) | Each approved protection has a test that fails when that protection is removed. Not that the list of protections is complete |
+| The full kit's 184 scripted attempts replayed | Lean covers the attack kinds the full kit had met (102 refused by the core alone, the rest mostly odd spellings) |
+| The variant tester, 4,002 harmful variants run for real (`tools/fuzz.py`) | Generated respellings of twelve harms: 59% stopped by the core, 95% with strict; the floor is a check |
+| 19,883 real steps from the first project's records | The rules don't get in the way of real work (4 new stops, each a real discard). Not an attack test |
+| 68 tests | Regression coverage |
+| The first live week (on trial now) | What a real helper does after a refusal, and every wrong stop |
+
+None of this makes it a sandbox. It stops known kinds of harmful steps by reading command lines; a program running as
+the user can still do anything the user can, which is why GitHub's lock on main is the real lock.
+
 ## Limits
 
 - It catches the plain spellings of risky commands, which is what helpers actually type, and the same steps inside
