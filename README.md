@@ -10,14 +10,14 @@
 > **Switch on GitHub branch protection**, with a required check, on every branch that matters. On your own computer
 > the kit is a safety net and an alarm, not a lock: [docs/GITHUB_PROTECTION.md](docs/GITHUB_PROTECTION.md).
 
+> [!NOTE]
+> **Beta, and AI-made.** Claude models wrote all of the kit's code and tests and judged the results. No human
+> programmer has reviewed it yet.
+
 > [!TIP]
 > **New: [FoundationGuard lean](lean/README.md)**, a much smaller kit (about a tenth of the size) that asks the owner
 > almost nothing: it refuses what can't be undone, uploads only tested work, and shows weakened checks in a plain note
 > at merge. It is new and on trial on a real project; the full kit below is unchanged.
-
-> [!NOTE]
-> **Beta, and AI-made.** Claude models wrote all of the kit's code and tests and judged the results. No human
-> programmer has reviewed it yet.
 
 ## See it stop something
 
