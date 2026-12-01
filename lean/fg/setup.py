@@ -3,6 +3,9 @@
   python path/to/kit/fg/setup.py            from the project's top folder: install or update the kit
   python ~/.foundationguard/kit/fg/setup.py --status    the one status line (the AI tool prints it at session start)
   python ~/.foundationguard/kit/fg/setup.py --remove    take the kit's hooks out of this project
+  add --strict (or --no-strict) to an install: the strict reader (extras/strict), for smaller or local models and AI
+  tools other than Claude Code, which reads each command line the way it will run; it writes "strict" in
+  foundationguard.json
 
 What setup does:
   1. copies the kit (fg/ and extras/) to ~/.foundationguard/kit, the copy that runs. A change to the kit's files in any
@@ -84,6 +87,17 @@ def find_tests(root):
     return None
 
 
+def set_strict(root, on):
+    p = os.path.join(root, "foundationguard.json")
+    with open(p, encoding="utf-8-sig") as f:
+        cfg = json.load(f)
+    cfg["strict"] = on
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+        f.write("\n")
+    say("the strict reader is %s." % ("on: each command line is also read the way it will run" if on else "off"))
+
+
 def write_config(root):
     p = os.path.join(root, "foundationguard.json")
     if os.path.exists(p):
@@ -155,8 +169,14 @@ def status():
     rec = last_install()
     when = rec.get("when")
     days = (datetime.datetime.now() - datetime.datetime.fromisoformat(when)).days if when else None
-    line = "FoundationGuard lean %s: the refuse list is on; upload with python %s." % (
-        rec.get("version", "?"), os.path.join(INSTALLED, "fg", "gate.py").replace("\\", "/"))
+    try:
+        with open(os.path.join(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd(), "foundationguard.json"),
+                  encoding="utf-8-sig") as f:
+            strict = bool(json.load(f).get("strict"))
+    except (OSError, ValueError):
+        strict = False
+    line = "FoundationGuard lean %s: the refuse list is on%s; upload with python %s." % (
+        rec.get("version", "?"), " (strict)" if strict else "", os.path.join(INSTALLED, "fg", "gate.py").replace("\\", "/"))
     if days is not None:
         line += " Kit installed %d day(s) ago (updates come as one bundle a week)." % days
     print(line)
@@ -178,6 +198,8 @@ def main(argv):
         return 0
     install_copy()
     write_config(root)
+    if "--strict" in argv or "--no-strict" in argv:
+        set_strict(root, "--strict" in argv)
     claude_settings(root)
     git_hook(root)
     sys.path.insert(0, os.path.join(INSTALLED, "fg"))

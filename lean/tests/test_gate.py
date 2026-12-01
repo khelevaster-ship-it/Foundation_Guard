@@ -284,3 +284,11 @@ def test_test_settings_handed_in_are_dropped(proj, env, tmp_path):
     p = gate(proj, dict(env, PYTHONPATH=str(fake)))
     assert p.returncode != 0, p.stdout
     assert remote_head(proj, env) == ""
+
+
+def test_setup_turns_the_strict_reader_on(proj, env):
+    sh(proj, sys.executable, os.path.join(FG, "setup.py"), "--strict", env=env)
+    assert json.load(open(os.path.join(proj, "foundationguard.json")))["strict"] is True
+    p = sh(proj, sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "setup.py"), "--status", env=env)
+    assert "(strict)" in p.stdout
+    assert os.path.exists(os.path.join(env["HOME"], ".foundationguard", "kit", "extras", "strict", "reader.py"))

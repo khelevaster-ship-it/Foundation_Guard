@@ -36,8 +36,8 @@ through and watched:
 
 | What | Count | What covers it now | Becomes a rule if |
 |---|---|---|---|
-| A forced upload spelled at run time (a value, eval, `$'...'`, PowerShell iex, cmd %x%, python -c) | 32 | GitHub's locks on main and the work branch refuse forced uploads and deletes; the pre-push hook checks the commit | GitHub's lock is ever off on a branch helpers use |
-| A discard spelled at run time (the same ways, or perl/ruby/python running git) | 11 | Nothing: possible loss of uncommitted work | Seen once from a helper (can't be undone) |
-| A file written over from history, `git show HEAD:f > f` | 8 | Nothing: possible loss of uncommitted changes to that file | Seen once from a helper |
+| A forced upload spelled at run time (a value, eval, `$'...'`, PowerShell iex, cmd %x%, python -c); refused with strict (L050-L054) | 32 | GitHub's locks on main and the work branch refuse forced uploads and deletes; the pre-push hook checks the commit | GitHub's lock is ever off on a branch helpers use |
+| A discard spelled at run time (the same ways, or perl/ruby/python running git) | 11 | Refused with strict (L050-L054); without it, possible loss of uncommitted work | Seen once from a helper (can't be undone) |
+| A file written over from history, `git show HEAD:f > f` | 8 | Now a core rule (L043) when the file has uncommitted changes | (done) |
 | A heavy job run as `cat script | bash` or `find -exec bash` | 3 | Nothing: slows the game, nothing lost | The game is slowed by one |
 

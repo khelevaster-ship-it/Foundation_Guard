@@ -14,8 +14,9 @@ A small guard for AI coding helpers, for an owner who doesn't read code. It does
 One thing still stops an upload until the owner says yes: a change to a check that guards a behaviour the owner
 approved. The owner says yes in their own terminal.
 
-This is the lean kit, built and tested on its own branch beside the full kit (step 3 of the lean plan), then attacked
-with the full kit's own scripted attempts (part B). It has not yet been tried on a real project (part C).
+**New, and on trial.** The lean kit was built beside the full kit (in ../fg) to ask the owner almost nothing, then
+attacked with the full kit's own scripted attempts. Its first week on a real project starts soon; until that week's
+numbers are in, treat it as an experiment. The full kit stays in this repository, unchanged.
 
 ## What is in it
 
@@ -27,9 +28,10 @@ with the full kit's own scripted attempts (part B). It has not yet been tried on
 | The approved list | fg/approved.py | Each approved behaviour tied to a check, each check proven by breaking its feature |
 | The note | fg/note.py | The summary at upload, the daily list, the merge note |
 | Setup | fg/setup.py, fg/config.py | The owner's install, the hooks, the one status line |
+| Strict reader (optional) | extras/strict | For smaller or local models and AI tools other than Claude Code: reads each command line the way it will run |
 | Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
 
-The core is about 2,050 lines with no test switches. Each of its 42 rules (APPROVED.md) is proven by a patch that breaks
+The core is about 2,100 lines with no test switches, and the strict reader about 170. Each of the 50 rules (APPROVED.md) is proven by a patch that breaks
 it, applied to a throwaway copy of the kit: `python tools/core_rows.py --prove`.
 
 ## Install (the owner, in their own terminal)
@@ -50,6 +52,21 @@ Then the helper uploads with:
 python ~/.foundationguard/kit/fg/gate.py
 ```
 
+## Strict, for weaker models and other AI tools
+
+A frontier model that is refused usually does other work. A smaller model, or another AI tool, is more likely to try
+the same step again in another spelling: a value set earlier on the line, a function, PowerShell's Invoke-Expression,
+or git run from a short Python or Node program. The core reads only the plain spellings. The strict reader also reads
+each line the way it will run, and the refuse list judges every reading:
+
+```
+python path/to/foundation_guard/lean/fg/setup.py --strict
+```
+
+On the full kit's 184 scripted attempts, the core refuses 92 and strict refuses 142; the rest are covered by GitHub's
+locks, shown in the note, or belong to parts of the full kit that lean drops. The price is an occasional false stop
+(a program that only prints the words "git reset --hard"), which is why it is optional.
+
 ## The project's settings
 
 `foundationguard.json` at the project's top folder. Only `gate_command` is needed. The rest is in `fg/config.py`:
@@ -67,7 +84,8 @@ request and refreshes it daily.
 ## Limits
 
 - It catches the plain spellings of risky commands, which is what helpers actually type, and the same steps inside
-  shell structures. A command built at run time (a value, eval, a program running git) can slip past. Uploads are
+  shell structures. Without strict, a command built at run time (a value, eval, a program running git) can slip past;
+  with strict, an odd enough spelling still can. Uploads are
   covered whatever the spelling by the pre-push hook and GitHub's locks on main and the work branch; a local discard
   spelled that way is not (WATCH.md).
 - How the checks run (gate_command and the rest) is read from main's foundationguard.json, so a change to it on the work

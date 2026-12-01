@@ -17,6 +17,8 @@ PLAN = '"ok go ahead and start plan v2" (owner, 1 Dec 2026): refuse what can\'t 
 
 PARTB = 'Part B of the lean plan (owner: "Yes start b now", 1 Dec 2026): the full kit\'s scripted attempts'
 
+STRICTW = 'Owner, 1 Dec 2026 ("ok that works"): the odd-spelling stops as an optional strict add-on for weaker models'
+
 # (id, behaviour, owner's words, test, file, old text, new text)
 ROWS = [
     ("L001", "Throwing away uncommitted work (reset --hard, checkout/restore over changed files, switch "
@@ -135,11 +137,32 @@ ROWS = [
     ("L039", "Moving, copying or naming a heavy-job script is not running it", PARTB,
      "test_moving_or_naming_a_job_script_is_not_running_it", "fg/refuse.py",
      "    if n in READ_ONLY or n in WRITE_VERBS or n ==", "    if n in READ_ONLY or n =="),
+    ("L043", "Writing a changed file over with its saved version (git show HEAD:f > f) is refused", STRICTW,
+     "test_writing_a_changed_file_over_with_its_saved_version", "fg/refuse.py",
+     "        if in_project(d, cfg) and dirty(d, [p]):", "        if False:"),
+    ("L050", "Strict: values set on the line are filled in (NAME=, read <<<, printf -v, declare -n, x=$(echo ...))",
+     STRICTW, "test_values_on_the_line", "extras/strict/reader.py",
+     '    v = {}\n    for name, val in ASSIGN.findall(text):', '    v = {}\n    return v\n    for name, val in ASSIGN.findall(text):'),
+    ("L051", "Strict: the words handed to a function, set -- or bash -c are filled in", STRICTW,
+     "test_words_handed_to_a_function", "extras/strict/reader.py",
+     "        out = re.sub(r'\"?\\$[@*]\"?'", "        out = out or re.sub(r'\"?\\$[@*]\"?'"),
+    ("L052", "Strict: PowerShell's and cmd's ways to run words are read", STRICTW, "test_powershell_and_cmd",
+     "extras/strict/reader.py", "    for m in PS_RUN.finditer(", "    for m in [] and PS_RUN.finditer("),
+    ("L053", "Strict: the commands inside a short program (python -c, node -e, perl, ruby) are read", STRICTW,
+     "test_short_programs", "extras/strict/reader.py", '    """The commands a short program would run', '    return []\n    """The commands a short program would run'),
+    ("L054", "Strict: $'...' quotes, $(echo ...) words and source <(echo ...) are read", STRICTW,
+     "test_quotes_and_echoed_words", "extras/strict/reader.py",
+     "    t2 = ECHO_SUB.sub(", "    t2 = t or ECHO_SUB.sub("),
+    ("L055", "Strict is off unless the project turns it on: the core alone reads only plain spellings", STRICTW,
+     "test_without_strict_the_core_reads_only_plain_spellings", "fg/refuse.py",
+     '    if why or not cfg.get("strict"):', "    if why:"),
     ("L040", "Setup installs the copy that runs, the refuse list, the status line and git's pre-push hook", GATE1,
      "test_setup_installs_the_copy_that_runs_and_the_hooks", "fg/setup.py", "    git_hook(root)\n    sys.path", "    sys.path"),
     ("L041", "Setup keeps the project's other hooks and replaces the full kit's", GATE1,
      "test_setup_keeps_other_hooks_and_replaces_the_old_kits", "fg/setup.py",
      " or bool(OLD_KIT.search(c))", ""),
+    ("L044", "Setup --strict turns the strict reader on, and the status line says so", STRICTW,
+     "test_setup_turns_the_strict_reader_on", "fg/setup.py", '        set_strict(root, "--strict" in argv)', "        pass"),
     ("L042", "One status line at session start", PLAN + ": one line at session start", "test_status_is_one_line",
      "fg/setup.py", "    print(line)\n    return 0", '    print(line)\n    print("and more")\n    return 0'),
 ]

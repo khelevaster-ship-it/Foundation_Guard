@@ -1,0 +1,11 @@
+--- a/extras/strict/reader.py
++++ b/extras/strict/reader.py
+@@ -92,7 +92,7 @@
+     """$NAME, ${NAME}, %NAME% and the positional words filled in."""
+     out = text
+     if args is not None:
+-        out = re.sub(r'"?\$[@*]"?', lambda m: " ".join(args), out)
++        out = out or re.sub(r'"?\$[@*]"?', lambda m: " ".join(args), out)
+         out = re.sub(r"\$\{?([1-9])\}?", lambda m: args[int(m.group(1)) - 1] if int(m.group(1)) <= len(args) else "", out)
+     for n in sorted(v, key=len, reverse=True):
+         out = re.sub(r"\$\{%s\}|\$%s\b" % (n, n), lambda m: v[n], out)

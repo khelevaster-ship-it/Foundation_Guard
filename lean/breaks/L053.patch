@@ -1,0 +1,10 @@
+--- a/extras/strict/reader.py
++++ b/extras/strict/reader.py
+@@ -101,6 +101,7 @@
+ 
+ 
+ def program_strings(code):
++    return []
+     """The commands a short program would run: its argument lists joined, its quoted strings, its backquotes."""
+     found, seen, todo = [], set(), [code]
+     while todo and len(found) < 200:                     # exec("...\"git ...\"...") nests quotes: read each string again

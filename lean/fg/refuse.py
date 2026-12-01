@@ -540,11 +540,38 @@ SHELL_TOOLS = {"bash", "powershell", "monitor", "shell"}
 EDIT_TOOLS = {"edit", "write", "multiedit", "notebookedit"}
 
 
+STRICT = os.path.join(KIT, "extras", "strict")
+FROM_HISTORY = re.compile(r"\bgit\b[^|;&\n]*\b(?:show|cat-file)\b[^|;&\n>]*?(?:>>?\s*|\|\s*tee(?:\s+-a)?\s+)[\"']?([^\s\"';|&]+)")
+
+
 def judge_command(text, cfg, cwd):
-    """The reason this command line is refused, or None."""
+    """The reason this command line is refused, or None. With "strict": true, also every reading of the line the
+    strict add-on finds (extras/strict/reader.py)."""
+    why = judge_plain(text, cfg, cwd)
+    if why or not cfg.get("strict"):
+        return why
+    if STRICT not in sys.path:
+        sys.path.insert(0, STRICT)
+    import reader                                  # missing or broken: main() refuses (fails closed)
+    for alt in reader.readings(text):
+        why = judge_plain(alt, cfg, cwd)
+        if why:
+            return why + " (read the way the line will run)"
+    return None
+
+
+def judge_plain(text, cfg, cwd):
     cwd = cwd_after_cds(text, cwd)
     if re.search(r"(^|[\s;&|(])(export\s+|set\s+|\$env:)?GIT_CONFIG[A-Z0-9_]*\s*=", strip_heredocs(text)):
         return "git settings handed in through the environment (GIT_CONFIG...) can switch the upload check off"
+    for target in FROM_HISTORY.findall(strip_heredocs(text)):
+        if target.lower() in ("/dev/null", "nul", "$null") or "$" in target:
+            continue
+        p = norm(target if os.path.isabs(target) or re.match(r"^/[a-zA-Z]/", target) else os.path.join(cwd, target))
+        d = os.path.dirname(p)
+        d = d if os.path.isdir(d) else norm(cwd)
+        if in_project(d, cfg) and dirty(d, [p]):
+            return "writing a file over with its saved version " + LOSE[3:]
     for w, part in commands(text):
         n = name(w[0])
         why = owner_step(w)

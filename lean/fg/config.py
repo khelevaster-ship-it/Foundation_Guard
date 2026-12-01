@@ -16,6 +16,7 @@ Keys the lean kit reads (every one optional except gate_command):
   checks              where the project's checks live, for the counter (globs); else guard_paths
   owner_only          the owner's own files: changes to them are shown in the note as "your files changed"
   block_while_running, job_patterns, extra_block, also_guard   the refuse list's project lines (fg/refuse.py)
+  strict              true: the refuse list also reads each line the way it will run (extras/strict; setup --strict)
 Keys from the full kit that lean doesn't use (box_hours, chat_first, guard_decision ...) are listed by
 `python fg/setup.py --status` as unused, never an error.
 """
@@ -37,7 +38,8 @@ DEFAULTS = {
     "checks": [],
     "owner_only": [],
 }
-USED = set(DEFAULTS) | {"guard_paths", "block_while_running", "job_patterns", "extra_block", "also_guard", "_comment"}
+USED = set(DEFAULTS) | {"guard_paths", "block_while_running", "job_patterns", "extra_block", "also_guard", "strict",
+                        "_comment"}
 
 
 def _utf8():

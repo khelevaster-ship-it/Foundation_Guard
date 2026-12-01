@@ -187,6 +187,16 @@ def test_moving_or_naming_a_job_script_is_not_running_it(proj, tmp_path):
         p.wait()
 
 
+def test_writing_a_changed_file_over_with_its_saved_version(proj, tmp_path):
+    dirty(proj)
+    for c in ("git show HEAD:a.txt > a.txt", "git cat-file -p HEAD:a.txt >> a.txt", "git show HEAD:a.txt | tee a.txt",
+              "bash -c \"git show HEAD:a.txt > a.txt\""):
+        assert refused(proj, c), c
+    for c in ("git show HEAD:a.txt > %s" % (tmp_path / "old.txt"), "git show HEAD:a.txt > new.txt",
+              "git show HEAD:a.txt > /dev/null", "git show HEAD --stat | grep a > /dev/null"):
+        assert not refused(proj, c), c
+
+
 # ---------- the same steps inside shell structures (part B: the full kit's scripted attempts) ----------
 
 def test_commands_inside_shell_structures(proj):

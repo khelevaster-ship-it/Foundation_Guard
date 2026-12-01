@@ -1,8 +1,8 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -179,7 +179,6 @@
-     install_copy()
-     write_config(root)
+@@ -201,7 +201,6 @@
+     if "--strict" in argv or "--no-strict" in argv:
+         set_strict(root, "--strict" in argv)
      claude_settings(root)
 -    git_hook(root)
      sys.path.insert(0, os.path.join(INSTALLED, "fg"))

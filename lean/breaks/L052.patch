@@ -1,0 +1,11 @@
+--- a/extras/strict/reader.py
++++ b/extras/strict/reader.py
+@@ -148,7 +148,7 @@
+     for name, val in ALIAS.findall(t):
+         for call in re.finditer(r"(?:^|[;&|]\s*)%s\b([^;&|\n]*)" % re.escape(name), t):
+             out.append(unquote(val) + call.group(1))
+-    for m in PS_RUN.finditer(t.replace('\\"', '"')):
++    for m in [] and PS_RUN.finditer(t.replace('\\"', '"')):
+         out.append(fill(unquote(m.group(1)), v))
+     for body, rest in BASH_ARGS.findall(t):
+         words = [unquote(x) for x in WORD.findall(rest)]
