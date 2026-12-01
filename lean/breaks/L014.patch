@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -732,7 +732,7 @@
+@@ -733,7 +733,7 @@
      except Refused as e:
          return refuse(str(e))
      except Exception as e:                       # a broken guard refuses: a hook that dies reads as "go ahead"

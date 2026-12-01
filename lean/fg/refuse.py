@@ -662,8 +662,9 @@ def judge_plain(text, cfg, cwd):
         if target.lower() in ("/dev/null", "nul", "$null") or "$" in target:
             continue
         p = norm(target if os.path.isabs(target) or re.match(r"^/[a-zA-Z]/", target) else os.path.join(cwd, target))
+        if not os.path.isfile(p):                       # a new file (a scratch copy) throws nothing away
+            continue
         d = os.path.dirname(p)
-        d = d if os.path.isdir(d) else norm(cwd)
         if in_project(d, cfg) and dirty(d, [p]):
             return "writing a file over with its saved version " + LOSE[3:]
     for w, part in commands(text):

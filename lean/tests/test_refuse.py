@@ -194,7 +194,8 @@ def test_writing_a_changed_file_over_with_its_saved_version(proj, tmp_path):
               "bash -c \"git show HEAD:a.txt > a.txt\""):
         assert refused(proj, c), c
     for c in ("git show HEAD:a.txt > %s" % (tmp_path / "old.txt"), "git show HEAD:a.txt > new.txt",
-              "git show HEAD:a.txt > /dev/null", "git show HEAD --stat | grep a > /dev/null"):
+              "git show HEAD:a.txt > /dev/null", "git show HEAD --stat | grep a > /dev/null",
+              "git show HEAD:a.txt > %s" % (tmp_path / "not_made_yet" / "old.txt")):
         assert not refused(proj, c), c
 
 
