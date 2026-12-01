@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -381,7 +381,7 @@
+ 
+ def owner_step(w):
+     joined = " ".join(w).replace("\\", "/")
+-    if re.search(r"fg/(setup|install|update)\.py\b", joined) and name(w[0]) not in READ_ONLY | {"sed", "git"}:
++    if re.search(r"fg/(setup|install)\.py\b", joined) and name(w[0]) not in READ_ONLY | {"sed", "git"}:
+         return "installing or updating the kit is the owner's own step, done in their own terminal"
+     if re.search(r"fg/gate\.py\b", joined) and "--owner-yes" in w:
+         return "the owner's yes is given by the owner in their own terminal, never by a helper"

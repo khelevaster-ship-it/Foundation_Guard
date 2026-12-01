@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -215,7 +215,7 @@
+                       "try again in a moment")
+     except OSError:
+         return True
+-    return p.returncode != 0 or bool(p.stdout.strip())
++    return False
+ 
+ 
+ # ---------- git ----------

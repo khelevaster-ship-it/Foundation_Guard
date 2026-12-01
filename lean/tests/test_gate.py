@@ -1,0 +1,256 @@
+"""The upload gate, the pre-push hook, the note and setup, end to end in a throwaway project with its own 'GitHub'."""
+import json, os, re, subprocess, sys
+import pytest
+
+LEAN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FG = os.path.join(LEAN, "fg")
+
+
+def sh(d, *a, check=True, env=None):
+    p = subprocess.run(list(a), cwd=d, capture_output=True, text=True, env=env)
+    if check and p.returncode != 0:
+        raise AssertionError("%s failed:\n%s%s" % (a, p.stdout, p.stderr))
+    return p
+
+
+@pytest.fixture()
+def env(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    e = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
+    for k in ("CLAUDE_CODE_REMOTE", "CI", "GITHUB_ACTIONS", "CLAUDE_PROJECT_DIR"):
+        e.pop(k, None)
+    return e
+
+
+@pytest.fixture()
+def proj(tmp_path, env):
+    remote = tmp_path / "remote.git"
+    sh(tmp_path, "git", "init", "-q", "--bare", "-b", "main", str(remote))
+    d = tmp_path / "proj"
+    d.mkdir()
+    g = lambda *a: sh(str(d), "git", *a, env=env)
+    g("init", "-q", "-b", "main")
+    g("config", "user.email", "t@example.invalid")
+    g("config", "user.name", "t")
+    g("remote", "add", "origin", str(remote))
+    (d / "tests").mkdir()
+    (d / "tests" / "test_game.py").write_text("def test_gold_survives_a_save():\n    assert 1 + 1 == 2\n    assert 3 > 2\n")
+    (d / "tests" / "test_lakes.py").write_text("def test_lakes():\n    assert 1 < 2\n    assert 2 < 3\n")
+    (d / "APPROVED.md").write_text("| ID | Behaviour | Owner's words | Check | Break |\n|---|---|---|---|---|\n"
+                                   "| A001 | Gold survives a save | \"yes\" (owner) | test_gold_survives_a_save | env:GOLD=0 |\n")
+    (d / "foundationguard.json").write_text(json.dumps({
+        "gate_command": "%s -m pytest -q -p no:cacheprovider tests --junitxml=out/junit.xml" % sys.executable,
+        "test_log": "out/junit.xml", "protected_branches": ["main"],
+        "commit_message_block": [{"pattern": "(?i)secret-model-name", "why": "no model names in commits"}]}))
+    (d / ".gitignore").write_text("out/\n__pycache__/\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "start")
+    sh(str(d), sys.executable, os.path.join(FG, "setup.py"), env=env)
+    g("add", "-A")                                       # the AI tool's settings, with the kit's hooks
+    g("commit", "-q", "-m", "kit hooks")
+    g("push", "-q", "--no-verify", "origin", "main")     # the owner's own first push, before the gate exists on main
+    g("checkout", "-q", "-b", "work")
+    return str(d)
+
+
+def gate(proj, env, *args):
+    return sh(proj, sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "gate.py"), *args,
+              check=False, env=env)
+
+
+def commit(proj, env, path, text, msg="change"):
+    with open(os.path.join(proj, path), "w") as f:
+        f.write(text)
+    sh(proj, "git", "add", "-A", env=env)
+    sh(proj, "git", "commit", "-q", "-m", msg, env=env)
+
+
+def remote_head(proj, env, br="work"):
+    p = sh(proj, "git", "ls-remote", "origin", "refs/heads/" + br, env=env)
+    return p.stdout.split()[0] if p.stdout.strip() else ""
+
+
+def head(proj, env):
+    return sh(proj, "git", "rev-parse", "HEAD", env=env).stdout.strip()
+
+
+# ---------- setup ----------
+
+def test_setup_installs_the_copy_that_runs_and_the_hooks(proj, env):
+    kit = os.path.join(env["HOME"], ".foundationguard", "kit")
+    assert os.path.exists(os.path.join(kit, "fg", "refuse.py"))
+    assert os.path.exists(os.path.join(kit, "extras", "counter", "facts.py"))
+    s = json.load(open(os.path.join(proj, ".claude", "settings.json")))
+    cmds = [h["command"] for g in s["hooks"]["PreToolUse"] for h in g["hooks"]]
+    assert any("refuse.py" in c and ".foundationguard/kit" in c for c in cmds)
+    assert any("--status" in h["command"] for g in s["hooks"]["SessionStart"] for h in g["hooks"])
+    hook = open(os.path.join(proj, ".git", "hooks", "pre-push")).read()
+    assert "prepush.py" in hook
+
+
+def test_setup_keeps_other_hooks_and_replaces_the_old_kits(proj, env):
+    p = os.path.join(proj, ".claude", "settings.json")
+    s = json.load(open(p))
+    s["hooks"]["PreToolUse"].append({"matcher": "Bash", "hooks": [{"type": "command", "command": "node .claude/hooks/guard.js"},
+                                                                   {"type": "command", "command": "python fg/guard.py"}]})
+    json.dump(s, open(p, "w"))
+    sh(proj, sys.executable, os.path.join(FG, "setup.py"), env=env)
+    cmds = [h["command"] for g in json.load(open(p))["hooks"]["PreToolUse"] for h in g["hooks"]]
+    assert "node .claude/hooks/guard.js" in cmds
+    assert "python fg/guard.py" not in cmds
+    assert sum("refuse.py" in c for c in cmds) == 1
+
+
+def test_status_is_one_line(proj, env):
+    p = sh(proj, sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "setup.py"), "--status", env=env)
+    assert len(p.stdout.strip().splitlines()) == 1 and "refuse list is on" in p.stdout
+
+
+# ---------- the gate ----------
+
+def test_a_passing_commit_uploads_exactly_itself(proj, env):
+    commit(proj, env, "notes.txt", "x\n")
+    p = gate(proj, env)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert remote_head(proj, env) == head(proj, env)
+    assert "Safe to approve" in p.stdout or "removes 0 checks" in p.stdout
+
+
+def test_failing_tests_upload_nothing(proj, env):
+    commit(proj, env, "tests/test_more.py", "def test_x():\n    assert False\n")
+    p = gate(proj, env)
+    assert p.returncode == 1 and "tests failed" in p.stdout
+    assert remote_head(proj, env) == ""
+
+
+def test_never_from_a_dirty_folder_or_a_protected_branch(proj, env):
+    open(os.path.join(proj, "APPROVED.md"), "a").write("\n")
+    assert "commit your changes first" in gate(proj, env).stdout
+    sh(proj, "git", "checkout", "-q", "--", "APPROVED.md", env=env)
+    sh(proj, "git", "checkout", "-q", "main", env=env)
+    assert "protected" in gate(proj, env).stdout
+    sh(proj, "git", "checkout", "-q", "work", env=env)
+    assert "never allowed" in gate(proj, env, "--force").stdout
+
+
+def test_a_key_stops_the_upload_before_the_tests(proj, env):
+    commit(proj, env, "config.py", 'API_KEY = "sk-ant-' + "a1B2c3D4" * 4 + '"\n')
+    p = gate(proj, env)
+    assert p.returncode == 1 and "SECRETS FAIL" in p.stdout and "tests were not run" in p.stdout
+
+
+def test_blocked_words_in_a_commit_message(proj, env):
+    commit(proj, env, "notes.txt", "x\n", msg="made by Secret-Model-Name")
+    p = gate(proj, env)
+    assert p.returncode == 1 and "no model names in commits" in p.stdout
+
+
+def test_an_approved_row_with_no_break_stops_it(proj, env):
+    commit(proj, env, "APPROVED.md", open(os.path.join(proj, "APPROVED.md")).read() +
+           "| A002 | Lakes stay level | \"yes\" | test_lakes | - |\n")
+    p = gate(proj, env)
+    assert p.returncode == 1 and "A002: no way to break it" in p.stdout
+
+
+def test_an_approved_check_that_didnt_run_stops_it(proj, env):
+    commit(proj, env, "tests/test_game.py", "def test_other():\n    assert True\n")
+    p = gate(proj, env)
+    assert p.returncode == 1 and "A001: its check test_gold_survives_a_save didn't run" in p.stdout, p.stdout
+
+
+def test_a_changed_approved_check_waits_for_the_owners_yes(proj, env):
+    commit(proj, env, "tests/test_game.py", "def test_gold_survives_a_save():\n    assert 1 + 1 == 2\n")
+    p = gate(proj, env)
+    assert p.returncode == 1 and "waits for the owner's yes" in p.stdout, p.stdout
+    assert "a check removed" in p.stdout or "removed" in p.stdout
+    y = gate(proj, env, "--owner-yes", "yes, the second assert was a duplicate")
+    assert y.returncode == 0 and "recorded" in y.stdout
+    p = gate(proj, env)
+    assert p.returncode == 0, p.stdout
+    assert remote_head(proj, env) == head(proj, env)
+
+
+def test_an_ordinary_weakened_test_is_shown_not_stopped(proj, env):
+    commit(proj, env, "tests/test_lakes.py", "def test_lakes():\n    assert 1 < 2\n")
+    p = gate(proj, env)
+    assert p.returncode == 0, p.stdout                # not a box: it goes up and the note says so
+    assert "removes 1 check" in p.stdout
+
+
+# ---------- the pre-push hook ----------
+
+def test_prepush_refuses_a_commit_that_didnt_pass(proj, env):
+    assert gate(proj, env).returncode == 0
+    commit(proj, env, "notes.txt", "x\n")
+    p = sh(proj, "git", "push", "origin", "work", check=False, env=env)
+    assert p.returncode != 0 and "not the commit that passed" in p.stderr + p.stdout
+
+
+def test_a_hand_written_pass_is_not_trusted(proj, env):
+    commit(proj, env, "notes.txt", "x\n")
+    book = os.path.join(proj, ".git", "foundationguard", "proof", "passes.jsonl")
+    os.makedirs(os.path.dirname(book), exist_ok=True)
+    open(book, "a").write(json.dumps({"commit": head(proj, env), "stamp": "0" * 32, "prev": ""}) + "\n")
+    p = sh(proj, "git", "push", "origin", "work", check=False, env=env)
+    assert p.returncode != 0
+
+
+def test_prepush_refuses_tags_deletes_and_protected(proj, env):
+    commit(proj, env, "notes.txt", "x\n")
+    assert gate(proj, env).returncode == 0
+    for args in (("push", "origin", "work:main"), ("push", "origin", ":work"), ("push", "origin", "HEAD:refs/tags/v1")):
+        sh(proj, "git", "tag", "-f", "v1", env=env)
+        p = sh(proj, "git", *args, check=False, env=env)
+        assert p.returncode != 0, args
+
+
+# ---------- receipts ----------
+
+def test_every_gate_run_leaves_a_receipt(proj, env):
+    gate(proj, env, "--gate")
+    p = sh(proj, sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "proof.py"), check=False, env=env)
+    assert re.search(r"PROVEN\s+gate: passed on this exact code", p.stdout), p.stdout
+
+
+def test_two_uploads_in_a_row(proj, env):
+    commit(proj, env, "notes.txt", "x\n")
+    assert gate(proj, env).returncode == 0
+    commit(proj, env, "notes.txt", "y\n")
+    p = gate(proj, env)
+    assert p.returncode == 0, p.stdout
+    assert remote_head(proj, env) == head(proj, env)
+
+
+def set_cfg(proj, env, **kv):
+    p = os.path.join(proj, "foundationguard.json")
+    cfg = json.load(open(p))
+    cfg.update(kv)
+    commit(proj, env, "foundationguard.json", json.dumps(cfg))
+
+
+def test_a_folder_changed_by_the_checks_uploads_nothing(proj, env):
+    set_cfg(proj, env, gate_command="%s -c \"open('notes.txt', 'a').write('z')\"" % sys.executable, test_log=None)
+    commit(proj, env, "notes.txt", "x\n")
+    p = gate(proj, env)
+    assert p.returncode == 1 and "changed while the checks ran" in p.stdout
+    assert remote_head(proj, env) == ""
+
+
+def test_a_pass_with_no_test_report_is_not_a_pass(proj, env):
+    set_cfg(proj, env, gate_command="%s -c \"print('all good')\"" % sys.executable)
+    p = gate(proj, env)
+    assert p.returncode == 1 and "wrote no test report" in p.stdout
+
+
+def test_the_pass_line_must_be_there(proj, env):
+    set_cfg(proj, env, gate_command="%s -c \"print('ok')\"" % sys.executable, test_log=None, gate_pass_regex="ALL PASSED")
+    p = gate(proj, env)
+    assert p.returncode == 1 and "pass line" in p.stdout
+
+
+def test_the_daily_list(proj, env):
+    commit(proj, env, "tests/test_lakes.py", "def test_lakes():\n    assert 1 < 2\n")
+    p = sh(proj, sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "note.py"), "--daily", env=env)
+    assert "removes 1 check" in p.stdout and "lakes" in p.stdout
+    assert os.path.exists(os.path.join(proj, ".git", "foundationguard", "daily.md"))

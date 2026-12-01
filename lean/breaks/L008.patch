@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -366,7 +366,7 @@
+         any(a.lower() in ("-recurse", "/s", "-r") for a in w[1:])
+     if n in ("format", "format-volume", "diskpart", "mkfs", "clear-disk", "initialize-disk") or n.startswith("mkfs."):
+         return "formatting or wiping a drive can't be undone"
+-    if not recursive:
++    if True:
+         return None
+     slash_flags = n in ("rmdir", "rd", "del", "erase")
+     for a in w[1:]:

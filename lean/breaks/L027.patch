@@ -1,0 +1,11 @@
+--- a/fg/gate.py
++++ b/fg/gate.py
+@@ -137,7 +137,7 @@
+     if bad:
+         return False, "\n".join(report + bad), None
+     n = N.build(cfg)
+-    if n["hold"] and not n["yes"]:
++    if False:
+         report.append("APPROVED: a check that guards something the owner approved changed; it waits for the owner's yes")
+         return False, "\n".join(report), n
+     return True, "\n".join(report), n

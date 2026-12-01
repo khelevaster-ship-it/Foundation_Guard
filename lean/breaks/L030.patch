@@ -1,0 +1,11 @@
+--- a/fg/proof.py
++++ b/fg/proof.py
+@@ -95,7 +95,7 @@
+             rec = rec if isinstance(rec, dict) else {}
+         except ValueError:
+             rec = {}
+-        if not hmac.compare_digest(str(rec.get("stamp", "")), _stamp(rec)):
++        if False:
+             rec["_bad"] = "its stamp doesn't match (written by hand or changed)"
+         elif rec.get("prev", "") != prev:
+             rec["_bad"] = "the line before it was changed or removed"

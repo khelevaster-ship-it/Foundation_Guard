@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -428,7 +428,7 @@
+     jobs, programs = cfg.get("job_patterns") or [], cfg.get("block_while_running") or []
+     if programs and any(re.search(p, text) for p in jobs):
+         on = running(programs)
+-        if on:
++        if False:
+             return "%s is running: no heavy jobs (builds, tests, captures) until it's closed" % on[0]
+     return None
+ 

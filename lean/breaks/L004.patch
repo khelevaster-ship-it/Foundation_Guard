@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -271,7 +271,7 @@
+         return "it removes git's own way back to lost work"
+     if sub == "update-ref" and ("-d" in args or "--delete" in args):
+         return "deleting a ref by hand can lose commits for good"
+-    if not in_project(d, cfg):
++    if False:
+         return None                                   # scratch and spare copies: their work is not the project's
+     if sub == "reset" and any(a in ("--hard", "--merge") for a in args) and dirty(d):
+         return "reset --hard " + LOSE

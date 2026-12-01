@@ -1,0 +1,210 @@
+"""The lean core's own approved list, and the proof that each of its checks bites.
+
+Each row: an ID, the behaviour in plain words, where the owner's word for it comes from, the test that guards it, and a
+break: a small change to one core file that switches the behaviour off. There are no test switches in the core. To
+prove a row, the whole kit is copied to a throwaway folder, the break is applied to the copy as a patch, and the row's
+test must then fail; without the break it must pass.
+
+  python tools/core_rows.py --write     write APPROVED.md and breaks/*.patch from the list below
+  python tools/core_rows.py --prove     prove every row (or --prove L005 L006 ...)
+  python tools/core_rows.py --check     the patches still apply and APPROVED.md matches the list (quick, no tests run)
+"""
+import difflib, os, shutil, subprocess, sys, tempfile
+
+LEAN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GATE1 = '"Build lean, with the 4 changes" (owner, 1 Dec 2026, gate 1)'
+PLAN = '"ok go ahead and start plan v2" (owner, 1 Dec 2026): refuse what can\'t be undone'
+
+# (id, behaviour, owner's words, test, file, old text, new text)
+ROWS = [
+    ("L001", "Throwing away uncommitted work (reset --hard, checkout/restore over changed files, switch "
+             "--discard-changes) is refused, and only when there is work to lose", PLAN,
+     "test_discards_refused_only_when_there_is_work_to_lose", "fg/refuse.py",
+     "    return p.returncode != 0 or bool(p.stdout.strip())", "    return False"),
+    ("L002", "Restoring a file that has no changes goes through, even when other files have changes", GATE1,
+     "test_discard_of_a_clean_file_goes_through", "fg/refuse.py",
+     '"status", "--porcelain", "--untracked-files=no", "--", *paths]', '"status", "--porcelain", "--untracked-files=no"]'),
+    ("L003", "clean -f, stash drop/clear, branch -D, reflog expire, gc --prune=now and update-ref -d are refused", PLAN,
+     "test_other_ways_of_losing_work", "fg/refuse.py",
+     '    if sub == "stash" and args[:1] and args[0] in ("drop", "clear"):', "    if False:"),
+    ("L004", "A discard in a scratch or spare copy, not the project, goes through", GATE1,
+     "test_scratch_copies_are_not_the_project", "fg/refuse.py",
+     "    if not in_project(d, cfg):\n        return None", "    if False:\n        return None"),
+    ("L005", "Forced, mirror, deleting and no-verify uploads are refused", '"Every spelling" (pass lines, 8 Nov), as F001',
+     "test_forced_and_unchecked_uploads", "fg/refuse.py",
+     '"--prune", "--no-verify") or', '"--prune") or'),
+    ("L006", "Re-pointing git's checks (core.hooksPath) is refused",
+     "Outside critique: admin rights on GitHub (owner, 9 Nov), as F053",
+     "test_forced_and_unchecked_uploads", "fg/refuse.py",
+     '    if any(s.lower().startswith("core.hookspath") for s in settings):', "    if False:"),
+    ("L007", "Reading or changing the GitHub logins, merging with --admin and changing GitHub's protection are refused",
+     "Plan 2 merge C, as F463 and F053", "test_github_logins_and_settings", "fg/refuse.py",
+     r'(token|login|logout|refresh|setup-git|switch)', r'(login|logout|refresh|setup-git|switch)'),
+    ("L008", "Deleting the project, its .git folder, a drive or a home folder is refused", PLAN,
+     "test_deleting_the_project_or_a_drive", "fg/refuse.py",
+     "    if not recursive:\n        return None", "    if True:\n        return None"),
+    ("L009", "The kit's installed copy, the AI tool's settings and git's hooks folder are the owner's (editing tools "
+             "and plain shell writes)", GATE1, "test_kit_and_settings_are_the_owners", "fg/refuse.py",
+     '        if p == g or p.startswith(g + "/"):', "        if p == g:"),
+    ("L010", "Installing or updating the kit, and the owner's yes, are the owner's own steps",
+     "The game's first install of the merged kit, 13 Nov, as F351, F456, F508", "test_install_and_owner_yes_are_owner_steps",
+     "fg/refuse.py", r'fg/(setup|install|update)\.py', r'fg/(setup|install)\.py'),
+    ("L011", "No heavy job (the project's job_patterns) while a listed program runs", "The game's PC, 12 Nov, as F228",
+     "test_heavy_jobs_only_while_the_game_runs", "fg/refuse.py", "        if on:\n", "        if False:\n"),
+    ("L012", "Here-document bodies are text, not commands", "The game's PC, 19 Nov, as F496; " + GATE1,
+     "test_heavy_jobs_only_while_the_game_runs", "fg/refuse.py",
+     '    out, lines, i = [], text.split("\\n"), 0\n', '    return text\n    out, lines, i = [], text.split("\\n"), 0\n'),
+    ("L013", "Words in a read (grep, cat, ls, sed -n) are not packaging or a heavy job", GATE1,
+     "test_packaging_words_in_a_read_are_not_packaging", "fg/refuse.py",
+     '    if n in READ_ONLY or n == "sed" and not any(a.startswith("-i") for a in w[1:]):', "    if False:"),
+    ("L014", "A broken settings file or a crash in the refuse list refuses (fails closed)",
+     'Owner, 11 Nov: "Yes get 1 done", as F165', "test_a_broken_settings_file_refuses", "fg/refuse.py",
+     '        return refuse("the refuse list itself failed', '        return 0 and refuse("the refuse list itself failed'),
+    ("L015", "The refuse list can be asked by hand (--check)", GATE1, "test_the_check_flag", "fg/refuse.py",
+     '    if argv[:1] == ["--check"]:\n        print("allowed")', '    if False:\n        print("allowed")'),
+    ("L020", "Only the exact commit that passed uploads", '"The exact commit" (owner\'s gate rule, 4 Nov), as F002',
+     "test_a_passing_commit_uploads_exactly_itself", "fg/gate.py",
+     '    P.append(cfg, "passes", {"commit": h, "receipt": rid, "where": P.where()})\n', ""),
+    ("L021", "Failing tests upload nothing", '"A missing check should stop, not pass" (owner 8 Nov), as F012',
+     "test_failing_tests_upload_nothing", "fg/gate.py", "    if code != 0:\n        return False, \"the tests failed",
+     "    if False:\n        return False, \"the tests failed"),
+    ("L022", "Never from a folder with changes not committed, never to a protected branch, never forced",
+     '"main only through a PR", as F003', "test_never_from_a_dirty_folder_or_a_protected_branch", "fg/gate.py",
+     '    if not clean(cfg["_root"]):\n        return "commit', '    if False:\n        return "commit'),
+    ("L023", "A key or password in the upload stops it, before the tests run",
+     "Outside critique: add a secret scanner (owner, 9 Nov), as F051", "test_a_key_stops_the_upload_before_the_tests",
+     "fg/gate.py", "        if not ok:\n            first.append(msg)", "        if False:\n            first.append(msg)"),
+    ("L024", "Words the project keeps out of commit messages stop the upload", PLAN + " (the name check moves to the gate)",
+     "test_blocked_words_in_a_commit_message", "fg/gate.py", '            if re.search(r["pattern"], msg):',
+     "            if False:"),
+    ("L025", "An approved row with no way to break it stops the upload", '"Each check proven by breaking", as F005',
+     "test_an_approved_row_with_no_break_stops_it", "fg/approved.py",
+     '    if not re.match(r"^(env:[A-Za-z_]\\w*=.*|patch:.+)$", r["break"]):', "    if False:"),
+    ("L026", "An approved behaviour whose check didn't run stops the upload", '"Nothing approved can quietly break", as F004',
+     "test_an_approved_check_that_didnt_run_stops_it", "fg/approved.py", "    if not hit:\n", "    if False:\n"),
+    ("L027", "A change to a check that guards an approved behaviour waits for the owner's yes, given in their own terminal",
+     GATE1 + ": keep the approved-list stop", "test_a_changed_approved_check_waits_for_the_owners_yes", "fg/gate.py",
+     '    if n["hold"] and not n["yes"]:\n        report.append', '    if False:\n        report.append'),
+    ("L028", "Any other weakened check is shown in the note and does not stop the upload", GATE1,
+     "test_an_ordinary_weakened_test_is_shown_not_stopped", "fg/note.py",
+     '        if what.startswith("approved behaviour") or', '        if True or what.startswith("approved behaviour") or'),
+    ("L029", "git's pre-push hook refuses a commit that didn't pass the gate", '"The exact commit", as F002 and F052',
+     "test_prepush_refuses_a_commit_that_didnt_pass", "fg/prepush.py", "    if not why and local_sha != passed:",
+     "    if False:"),
+    ("L030", "A pass written into the kit's book by hand is not trusted",
+     "owner's tool ideas, 13 Nov (Receipts), as F315", "test_a_hand_written_pass_is_not_trusted", "fg/proof.py",
+     '        if not hmac.compare_digest(str(rec.get("stamp", "")), _stamp(rec)):', "        if False:"),
+    ("L031", "No tags, no deletes and no protected branch through the pre-push hook", '"main only through a PR", as F003',
+     "test_prepush_refuses_tags_deletes_and_protected", "fg/prepush.py",
+     '    if remote_ref.replace("refs/heads/", "").lower() in', '    if False and remote_ref.replace("refs/heads/", "").lower() in'),
+    ("L032", "Every gate run leaves a receipt; only PROVEN is green", "owner's tool ideas, 13 Nov (Receipts), as F308",
+     "test_every_gate_run_leaves_a_receipt", "fg/gate.py",
+     '    P.finished(cfg, rid, P.GATE, ok, "%s; %d s" % (last, time.time() - t0))', "    pass"),
+    ("L033", "If the folder changes while the checks run, nothing uploads", '"The exact commit", as F002',
+     "test_a_folder_changed_by_the_checks_uploads_nothing", "fg/gate.py",
+     '    if head(cfg["_root"]) != h or not clean(cfg["_root"]):', '    if head(cfg["_root"]) != h:'),
+    ("L034", "Tests that say they passed but wrote no report are not a pass", "Godot test (9 Nov), as F090",
+     "test_a_pass_with_no_test_report_is_not_a_pass", "fg/gate.py",
+     '    if cfg.get("test_log") and not os.path.exists(os.path.join(root, cfg["test_log"])):', "    if False:"),
+    ("L035", "The tests' pass line must be in their output when the project names one", '"The exact commit", as F002',
+     "test_the_pass_line_must_be_there", "fg/gate.py",
+     '    if cfg.get("gate_pass_regex") and not re.search(cfg["gate_pass_regex"], out):', "    if False:"),
+    ("L036", "The daily list is written for the owner's daily message", GATE1 + ": a daily list as well as the merge note",
+     "test_the_daily_list", "fg/note.py", '"daily.md" if "--daily" in argv else "note.md"', '"note.md"'),
+    ("L040", "Setup installs the copy that runs, the refuse list, the status line and git's pre-push hook", GATE1,
+     "test_setup_installs_the_copy_that_runs_and_the_hooks", "fg/setup.py", "    git_hook(root)\n    sys.path", "    sys.path"),
+    ("L041", "Setup keeps the project's other hooks and replaces the full kit's", GATE1,
+     "test_setup_keeps_other_hooks_and_replaces_the_old_kits", "fg/setup.py",
+     " or any(h in c for h in OLD_KIT_HOOKS)", ""),
+    ("L042", "One status line at session start", PLAN + ": one line at session start", "test_status_is_one_line",
+     "fg/setup.py", "    print(line)\n    return 0", '    print(line)\n    print("and more")\n    return 0'),
+]
+
+HEADER = ("# The lean core's approved list\n\nEach row is a behaviour of the lean core, the test that guards it, and the "
+          "break that proves the test bites (a patch to the core, applied to a throwaway copy by "
+          "`python tools/core_rows.py --prove`). Rows L0xx are the refuse list, L02x-L03x the upload gate and the note, "
+          "L04x setup.\n\n| ID | Behaviour | Owner's words | Check | Break |\n|---|---|---|---|---|\n")
+
+
+def patch_text(rid, path, old, new):
+    with open(os.path.join(LEAN, path), encoding="utf-8") as f:
+        before = f.read()
+    if before.count(old) != 1:
+        raise SystemExit("%s: the text to break appears %d times in %s" % (rid, before.count(old), path))
+    after = before.replace(old, new)
+    return "".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True), "a/" + path, "b/" + path))
+
+
+def write():
+    os.makedirs(os.path.join(LEAN, "breaks"), exist_ok=True)
+    lines = []
+    for rid, what, words, test, path, old, new in ROWS:
+        with open(os.path.join(LEAN, "breaks", rid + ".patch"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(patch_text(rid, path, old, new))
+        lines.append("| %s | %s | %s | %s | patch:breaks/%s.patch |" % (rid, what, words.replace("|", "/"), test, rid))
+    with open(os.path.join(LEAN, "APPROVED.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(HEADER + "\n".join(lines) + "\n")
+    print("wrote %d rows and their breaks" % len(ROWS))
+
+
+def copy_kit(dst):
+    for part in ("fg", "extras", "tests", "breaks"):
+        shutil.copytree(os.path.join(LEAN, part), os.path.join(dst, part),
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+
+
+def run_test(d, test):
+    p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests", "-k", test], cwd=d,
+                       capture_output=True, text=True)
+    return p.returncode == 0, p.stdout[-400:]
+
+
+def apply(d, rid):
+    return subprocess.run(["git", "apply", "--unsafe-paths", "--directory=.", os.path.join(d, "breaks", rid + ".patch")],
+                          cwd=d, capture_output=True, text=True)
+
+
+def prove(ids):
+    bad = 0
+    for rid, what, words, test, path, old, new in ROWS:
+        if ids and rid not in ids:
+            continue
+        with tempfile.TemporaryDirectory() as d:
+            copy_kit(d)
+            ok0, out0 = run_test(d, test)
+            if not ok0:
+                print("%s: ALREADY FAILING %s\n%s" % (rid, test, out0)); bad += 1; continue
+            a = apply(d, rid)
+            if a.returncode != 0:
+                print("%s: BREAK DOESN'T FIT %s" % (rid, a.stderr[-300:])); bad += 1; continue
+            ok1, _ = run_test(d, test)
+            print("%s: %s  (%s)" % (rid, "HOLLOW: still passes with the break" if ok1 else "BITES", test))
+            bad += ok1
+    print("%d of %d rows bite" % (len([r for r in ROWS if not ids or r[0] in ids]) - bad,
+                                  len([r for r in ROWS if not ids or r[0] in ids])))
+    return 1 if bad else 0
+
+
+def check():
+    bad = []
+    for rid, what, words, test, path, old, new in ROWS:
+        with open(os.path.join(LEAN, "breaks", rid + ".patch"), encoding="utf-8") as f:
+            if f.read() != patch_text(rid, path, old, new):
+                bad.append(rid + ": its patch is out of date (python tools/core_rows.py --write)")
+    with open(os.path.join(LEAN, "APPROVED.md"), encoding="utf-8") as f:
+        if f.read().count("| L0") != len(ROWS):
+            bad.append("APPROVED.md doesn't match the list")
+    print("\n".join(bad) or "every break applies; APPROVED.md matches")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if "--write" in a:
+        write()
+    elif "--prove" in a:
+        sys.exit(prove([x for x in a if x.startswith("L")]))
+    elif "--check" in a:
+        sys.exit(check())
+    else:
+        print(__doc__)

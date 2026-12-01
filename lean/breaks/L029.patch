@@ -1,0 +1,11 @@
+--- a/fg/prepush.py
++++ b/fg/prepush.py
+@@ -49,7 +49,7 @@
+     local_ref, local_sha, remote_ref, remote_sha = line[:4]
+     why = ref_problem(cfg, local_sha, remote_ref) or overwrites(cfg["_root"], local_sha, remote_sha) or \
+         secrets_problem(cfg, local_sha, remote_sha)
+-    if not why and local_sha != passed:
++    if False:
+         why = "%s is not the commit that passed the gate. Upload with `python fg/gate.py`." % local_sha[:10]
+     if why:
+         print(SAY + why)

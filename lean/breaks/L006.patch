@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -248,7 +248,7 @@
+ 
+ def judge_git(w, d, cfg):
+     sub, args, settings = git_args(w)
+-    if any(s.lower().startswith("core.hookspath") for s in settings):
++    if False:
+         return "re-pointing git's checks (core.hooksPath) would switch the upload check off"
+     flags = short_flags(args)
+     if sub == "push":

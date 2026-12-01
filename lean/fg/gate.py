@@ -1,0 +1,226 @@
+"""FoundationGuard lean: the upload gate. Only the exact version that passed the checks uploads.
+
+  python fg/gate.py                      check this commit and, if it passes, upload exactly it to the work branch
+  python fg/gate.py --gate               check only (records the pass)
+  python fg/gate.py --owner-yes "words"  the owner's yes to the held approved-list lines (the owner's own terminal only)
+
+The checks, in order (the quick ones first, so a long test run isn't wasted):
+  1. the approved list as written: every row names a check and a way to break it;
+  2. no keys or passwords in the lines being uploaded (secrets_allow.txt lists the owner's exceptions);
+  3. no words from "commit_message_block" in the commit messages being uploaded;
+  4. the project's tests (gate_command), with a fresh test report, and gate_pass_regex if set;
+  5. every approved behaviour's check ran and passed;
+  6. the extras the project lists ("extras": code shape, docs ...), each a command that must exit 0;
+  7. a change to a check that guards an approved behaviour waits for the owner's yes.
+Never forced, never tags, never a protected branch, never a folder with changes not committed. If the commit or the
+folder changes while the checks run, nothing uploads. Every run leaves a receipt (fg/proof.py), and the pass is recorded
+in the kit's stamped book, which the git pre-push hook reads, so a push made any other way must be the same commit.
+"""
+import os, re, subprocess, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import config as C
+import proof as P
+import approved as A
+import secretscan as S
+import note as N
+
+SAY = "FoundationGuard: "
+
+
+def head(root):
+    return C.git(root, "rev-parse", "HEAD").stdout.strip()
+
+
+def clean(root):
+    return C.git(root, "status", "--porcelain", "--untracked-files=no").stdout.strip() == ""
+
+
+def refuse_reason(cfg, argv, br):
+    if any(a in argv for a in ("--force", "-f", "--tags", "--mirror", "--delete", "--no-verify")):
+        return "force, tag, mirror, delete and no-verify are never allowed."
+    if not br:
+        return "not on a branch."
+    if br.lower() in [b.lower() for b in cfg["protected_branches"]]:
+        return "'%s' is protected; it changes only through a pull request the owner merges." % br
+    if cfg.get("work_branch") and br != cfg["work_branch"]:
+        return "this project uploads only '%s'." % cfg["work_branch"]
+    if not clean(cfg["_root"]):
+        return "commit your changes first (the gate tests a commit, not a folder)."
+    return None
+
+
+def upload_range(cfg):
+    root = cfg["_root"]
+    up = C.git(root, "rev-parse", "--verify", "-q", "@{upstream}").stdout.strip()
+    if up:
+        return up + "..HEAD"
+    base = N.main_ref(cfg)
+    mb = C.git(root, "merge-base", base, "HEAD").stdout.strip() if base else ""
+    return (mb + "..HEAD") if mb else None
+
+
+def message_problem(cfg, rng):
+    rules = [r for r in cfg.get("commit_message_block") or [] if isinstance(r, dict) and r.get("pattern")]
+    if not rules or not rng:
+        return None
+    log = C.git(cfg["_root"], "log", "--format=%H%x00%B%x01", rng).stdout
+    for entry in log.split("\x01"):
+        if "\x00" not in entry:
+            continue
+        h, msg = entry.strip().split("\x00", 1)
+        for r in rules:
+            if re.search(r["pattern"], msg):
+                return "commit %s: %s" % (h[:10], r.get("why") or "its message holds words this project keeps out")
+    return None
+
+
+def run_tests(cfg):
+    """(ok, report)."""
+    root = cfg["_root"]
+    if not cfg.get("gate_command"):
+        return False, "no gate_command in foundationguard.json"
+    if cfg.get("test_log"):
+        log = os.path.join(root, cfg["test_log"])
+        os.makedirs(os.path.dirname(log) or root, exist_ok=True)
+        if os.path.exists(log):
+            os.remove(log)                        # an old report is never read as this run's
+    code, out = P.run_limited(cfg["gate_command"], root, float(cfg.get("gate_timeout_s", 6 * 3600)))
+    if code is None:
+        return False, "the tests ran past their time limit and were ended:\n" + out[-1500:]
+    if code != 0:
+        return False, "the tests failed (exit %d):\n%s" % (code, out[-2000:])
+    if cfg.get("test_log") and not os.path.exists(os.path.join(root, cfg["test_log"])):
+        return False, "the tests said they passed but wrote no test report (%s), so nobody can tell what ran" % cfg["test_log"]
+    if cfg.get("gate_pass_regex") and not re.search(cfg["gate_pass_regex"], out):
+        return False, "the tests' output lacks its pass line (gate_pass_regex)"
+    return True, "TESTS passed"
+
+
+def run_extras(cfg):
+    bad, report = [], []
+    for cmd in cfg.get("extras") or []:
+        code, out = P.run_limited(cmd, cfg["_root"], float(cfg.get("check_timeout_s", 1800)))
+        report.append("EXTRA %s: %s" % (cmd, "ok" if code == 0 else "stopped the upload"))
+        if code != 0:
+            bad.append("%s:\n%s" % (cmd, out[-800:]))
+    return bad, "\n".join(report)
+
+
+def checks(cfg):
+    """(ok, report, note)."""
+    rng = upload_range(cfg)
+    report = []
+    ok, msg = A.check(cfg, written_only=True)
+    first = [] if ok else [msg]
+    if cfg.get("secret_scan", True):
+        ok, msg = S.check(cfg, rng)
+        report.append(msg)
+        if not ok:
+            first.append(msg)
+    why = message_problem(cfg, rng)
+    if why:
+        first.append("COMMIT MESSAGE: " + why)
+    if first:
+        return False, "\n".join(first + ["(the tests were not run: these quick checks stopped the upload first)"]), None
+    ok, msg = run_tests(cfg)
+    report.append(msg)
+    if not ok:
+        return False, "\n".join(report), None
+    ok, msg = A.check(cfg)
+    report.append(msg)
+    if not ok:
+        return False, "\n".join(report), None
+    bad, msg = run_extras(cfg)
+    if msg:
+        report.append(msg)
+    if bad:
+        return False, "\n".join(report + bad), None
+    n = N.build(cfg)
+    if n["hold"] and not n["yes"]:
+        report.append("APPROVED: a check that guards something the owner approved changed; it waits for the owner's yes")
+        return False, "\n".join(report), n
+    return True, "\n".join(report), n
+
+
+def passed_commit(cfg):
+    """The last commit the gate passed, from the stamped book (a line written by hand isn't trusted)."""
+    good = [r for r in P.read(cfg, "passes") if not r.get("_bad") and r.get("commit")]
+    return good[-1]["commit"] if good else ""
+
+
+def gate_once(cfg, h):
+    """0 when this exact commit has passed (now or before), 1 when it is stopped."""
+    if passed_commit(cfg) == h:
+        print(SAY + "%s already passed the gate." % h[:10])
+        return 0
+    rid = P.started(cfg, P.GATE)
+    t0 = time.time()
+    ok, report, n = checks(cfg)
+    last = (report.strip().splitlines() or ["(no report)"])[-1]
+    P.finished(cfg, rid, P.GATE, ok, "%s; %d s" % (last, time.time() - t0))
+    print(report)
+    if n is not None:
+        print("\n" + N.text(n, short=True))
+    if not ok:
+        print(SAY + "the gate did not pass (receipt %s): nothing uploaded." % rid)
+        return 1
+    if head(cfg["_root"]) != h or not clean(cfg["_root"]):
+        print(SAY + "the commit or the folder changed while the checks ran: nothing uploaded. Run it again.")
+        return 1
+    P.append(cfg, "passes", {"commit": h, "receipt": rid, "where": P.where()})
+    print(SAY + "gate passed on %s (receipt %s)." % (h[:10], rid))
+    return 0
+
+
+def owner_yes(cfg, argv):
+    i = argv.index("--owner-yes")
+    words = argv[i + 1].strip() if i + 1 < len(argv) else ""
+    if len(words) < 4:
+        print(SAY + 'the owner\'s yes needs their own words: python fg/gate.py --owner-yes "why, in your words"')
+        return 1
+    n = N.build(cfg)
+    if not n["hold"]:
+        print(SAY + "nothing is waiting for your yes.")
+        return 0
+    P.append(cfg, "owner_yes", {"commit": head(cfg["_root"]), "covers": n["hold"], "words": words[:300],
+                                "where": P.where()})
+    print(SAY + "your yes is recorded for %d line(s):\n" % len(n["hold"]) +
+          "\n".join("  - %s: %s" % (w, k) for k, w, _ in n["hold"]))
+    return 0
+
+
+def push(cfg, h, br):
+    root = cfg["_root"]
+    p = C.git(root, "push", "-u", "origin", "%s:refs/heads/%s" % (h, br))
+    print((p.stdout + p.stderr).strip()[-800:])
+    if p.returncode != 0:
+        print(SAY + "NOT UPLOADED. The checks passed, but the upload itself failed (git's words above).")
+        return 1
+    C.git(root, "branch", "--set-upstream-to=origin/%s" % br, br)
+    print(SAY + "uploaded %s to %s." % (h[:10], br))
+    return 0
+
+
+def main(argv):
+    for k in [k for k in os.environ if k.startswith("GIT_CONFIG") or k in ("PYTEST_ADDOPTS", "GIT_DIR", "GIT_WORK_TREE")]:
+        os.environ.pop(k, None)                   # no settings handed in from outside
+    cfg = C.load()
+    if "--owner-yes" in argv:
+        return owner_yes(cfg, argv)
+    root = cfg["_root"]
+    br = C.git(root, "branch", "--show-current").stdout.strip()
+    why = refuse_reason(cfg, argv, br)
+    if why:
+        print(SAY + why)
+        return 1
+    h = head(root)
+    if gate_once(cfg, h):
+        return 1
+    if "--gate" in argv:
+        return 0
+    return push(cfg, h, br)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

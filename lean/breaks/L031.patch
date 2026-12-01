@@ -1,0 +1,11 @@
+--- a/fg/prepush.py
++++ b/fg/prepush.py
+@@ -20,7 +20,7 @@
+         return "deleting a branch or tag on GitHub is not allowed."
+     if remote_ref.startswith("refs/tags/"):
+         return "pushing tags is not allowed."
+-    if remote_ref.replace("refs/heads/", "").lower() in [b.lower() for b in cfg["protected_branches"]]:
++    if False and remote_ref.replace("refs/heads/", "").lower() in [b.lower() for b in cfg["protected_branches"]]:
+         return "'%s' is protected." % remote_ref
+     return None
+ 

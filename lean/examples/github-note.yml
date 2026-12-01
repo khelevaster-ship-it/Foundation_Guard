@@ -1,0 +1,43 @@
+# FoundationGuard lean: the merge note on each pull request into main, refreshed once a day.
+# Copy to .github/workflows/foundationguard-note.yml. Pin KIT_REF to the kit version you installed.
+# The kit is fetched from its own public repository at that version, never from the branch being reviewed, so a change
+# on the work branch can't change what the note says.
+name: FoundationGuard note
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 7 * * *"        # the daily list
+permissions:
+  contents: read
+  pull-requests: write
+env:
+  KIT_REPO: https://github.com/khelevaster-ship-it/foundation_guard
+  KIT_REF: lean-core           # pin to a commit once installed
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch the kit at the pinned version
+        run: |
+          git clone --quiet "$KIT_REPO" "$RUNNER_TEMP/kit"
+          git -C "$RUNNER_TEMP/kit" checkout --quiet "$KIT_REF"
+      - name: Write the note on each open pull request into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for pr in $(gh api "repos/${{ github.repository }}/pulls?base=main&state=open" --jq '.[].number'); do
+            git fetch --quiet origin "pull/$pr/head:fg-pr-$pr"
+            git checkout --quiet "fg-pr-$pr"
+            python "$RUNNER_TEMP/kit/lean/fg/note.py" --merge > note.md || true
+            body=$(printf '%s\n\n<!-- foundationguard-note -->' "$(cat note.md)")
+            id=$(gh api "repos/${{ github.repository }}/issues/$pr/comments" --jq '.[] | select(.body | contains("<!-- foundationguard-note -->")) | .id' | head -1)
+            if [ -n "$id" ]; then
+              gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" > /dev/null
+            else
+              gh api -X POST "repos/${{ github.repository }}/issues/$pr/comments" -f body="$body" > /dev/null
+            fi
+          done
