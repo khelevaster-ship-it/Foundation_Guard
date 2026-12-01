@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -384,7 +384,7 @@
+         if paths and dirty(d, paths):
+             return "restoring files over changed ones " + LOSE[3:]
+         return None
+-    if sub == "rm" and ("f" in flags or "--force" in args) and not ("--cached" in args or "n" in flags or "--dry-run" in args):
++    if False and sub == "rm" and ("f" in flags or "--force" in args) and not ("--cached" in args or "n" in flags or "--dry-run" in args):
+         if dirty(d, paths_after_dashes(args) or [a for a in args if a[:1] != "-"]):
+             return "git rm -f on changed files " + LOSE[3:]
+     if (sub == "checkout-index" and ("f" in flags or "--force" in args) or

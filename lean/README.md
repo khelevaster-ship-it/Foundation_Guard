@@ -3,7 +3,8 @@
 A small guard for AI coding helpers, for an owner who doesn't read code. It does three jobs and asks almost nothing:
 
 1. **It refuses what can't be undone** on the computer: throwing away work not yet saved, forced or deleting uploads,
-   destroying git's way back, switching the upload check off, changing GitHub's locks or logins, deleting the project.
+   destroying git's way back, switching the upload check off, changing GitHub's locks or logins, merging, deleting the
+   project.
    It never asks. It says no in one sentence, and the helper carries on with other work.
 2. **Only tested work uploads.** The exact commit that passed the project's tests goes up, and nothing else. No keys
    or passwords, no protected branch, no tags, nothing forced.
@@ -12,7 +13,8 @@ A small guard for AI coding helpers, for an owner who doesn't read code. It does
    copy of each check, never the helper's wording. Merging is the owner's yes.
 
 One thing still stops an upload until the owner says yes: a change to a check that guards a behaviour the owner
-approved. The owner says yes in their own terminal.
+approved. The owner says yes in their own terminal: the yes shows what it covers and is typed at the prompt (the
+commit's id), so a pasted command can't give it.
 
 **New, and on trial.** The lean kit was built beside the full kit (in ../fg) to ask the owner almost nothing, then
 attacked with the full kit's own scripted attempts. Its first week on a real project starts soon; until that week's
@@ -31,8 +33,16 @@ numbers are in, treat it as an experiment. The full kit stays in this repository
 | Strict reader (optional) | extras/strict | For smaller or local models and AI tools other than Claude Code: reads each command line the way it will run |
 | Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
 
-The core is about 2,100 lines with no test switches, and the strict reader about 170. Each of the 50 rules (APPROVED.md) is proven by a patch that breaks
+The core is about 2,250 lines with no test switches (the extras have none either), and the strict reader about 200.
+Each of the 66 rules (APPROVED.md) is proven by a patch that breaks
 it, applied to a throwaway copy of the kit: `python tools/core_rows.py --prove`.
+
+The variant tester (`python tools/fuzz.py`) measures the refuse list against harm that really happens: twelve kinds of
+harm, each spelled the plain ways and then rewritten about 45 ways (wrappers, values, quotes, small programs, scripts
+written and run), each variant run for real in a throwaway project. On 1 Dec 2026, of 4,002 variants that did real harm,
+the core alone stopped 59% (it reads plain spellings; nearly all it misses are odd ones) and with strict 95%; of 1,166
+rewritten ordinary steps, the only refusals were the deliberate ones (git aliases, shells wrapped five deep). The kit's
+checks fail if any harm's stopped count falls (`tools/fuzz_score.json`). The core stays under 2,500 lines.
 
 ## Install (the owner, in their own terminal)
 
@@ -79,7 +89,8 @@ locks, shown in the note, or belong to parts of the full kit that lean drops. Th
 The fence is GitHub, because a Windows computer has no sandbox. The helper works under its own bot account, which can't
 approve or merge. Main changes only through a pull request the owner merges. A second lock on the work branch stops
 forced uploads and deletion whatever the computer does. `examples/github-note.yml` writes the merge note on each pull
-request and refreshes it daily.
+request and refreshes it daily; pin its KIT_REF to a full commit. Setup checks with `gh` that the lock on main is
+on (a pull request needed, no forced uploads) and stops if it is off.
 
 ## Limits
 
@@ -87,7 +98,10 @@ request and refreshes it daily.
   shell structures. Without strict, a command built at run time (a value, eval, a program running git) can slip past;
   with strict, an odd enough spelling still can. Uploads are
   covered whatever the spelling by the pre-push hook and GitHub's locks on main and the work branch; a local discard
-  spelled that way is not (WATCH.md).
+  spelled that way is not (WATCH.md). Shells inside shells are read four deep; deeper is refused. A script the helper
+  writes to a file and then runs is not read at all: the gate and GitHub's lock are what hold there.
+- The receipts' stamp key (~/.foundationguard/stamp.key) is guarded from shell writes, but any program running as the
+  user can read it and forge a receipt. Receipts help the owner read results; GitHub's lock on main is the real lock.
 - How the checks run (gate_command and the rest) is read from main's foundationguard.json, so a change to it on the work
   branch takes effect only after the owner merges it.
 - A weakened check is shown in the note, not stopped (except for approved behaviours). It can sit on the work branch

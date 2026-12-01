@@ -32,7 +32,7 @@ import config as C
 import facts as F
 import paths as P
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 CHECK = "FoundationGuard note"
 START, END = "<!-- foundationguard:note:start -->", "<!-- foundationguard:note:end -->"
 COUNT_TAG = re.compile(r"<!-- foundationguard:count (.*?) -->")

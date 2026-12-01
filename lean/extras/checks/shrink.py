@@ -63,7 +63,7 @@ DEFAULTS = {"on": False, "since": "", "work_trailer": "Item", "fix_trailer": "Fi
             "close_rows": None}
 BOOKS = ("structure_baseline.json", "STRUCTURE_LOG.md")
 SIZED = ("file", "class", "function")
-BRK = lambda k: os.environ.get("FG_BREAK", "") == k
+BRK = lambda k: "" == k
 REVERT = re.compile(r"This reverts commit ([0-9a-f]{7,40})")
 
 

@@ -12,7 +12,7 @@ Like the size limits, what exists today is recorded in the baseline and may only
 """
 import hashlib, os, re
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 WORD = re.compile(r"[A-Za-z_$][\w$]*|\d[\w.]*|\S")
 KEEP = {"if", "else", "for", "while", "do", "switch", "case", "return", "break", "continue", "class", "struct", "def", "try",
         "catch", "except", "finally", "new", "delete", "and", "or", "not", "in", "is", "lambda", "yield", "throw", "raise",

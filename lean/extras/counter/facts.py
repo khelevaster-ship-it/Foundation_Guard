@@ -31,7 +31,7 @@ import paths as P
 import testguard as TG
 import weaken as W
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 LOCK = ["fg/**", "foundationguard.json", ".github/workflows/**", ".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS",
         ".claude/settings.json", ".claude/settings.local.json", ".codex/**", ".cursor/**", ".github/hooks/**",
         ".git/hooks/**"]

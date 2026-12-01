@@ -21,7 +21,7 @@ The refuse list catches the plain spellings. These odd ones were rules in the fu
 
 | What | Why it is watched | Becomes a rule if |
 |---|---|---|
-| A global `core.hooksPath` or another git setting written some way other than `git config` or a plain shell write | The pre-push hook could be switched off. The gate runs the checks itself, and GitHub's lock holds main, so the loss is a check skipped on the work branch | It is seen once on a helper's command (it can stop checks unseen) |
+| A global `core.hooksPath` or another git setting written some way other than `git config`, `-c`/`--config-env`/`include`, a plain shell write or a short program (those are refused since 1 Dec) | The pre-push hook could be switched off. The gate runs the checks itself, and GitHub's lock holds main, so the loss is a check skipped on the work branch | It is seen once on a helper's command (it can stop checks unseen) |
 | Python start-up files outside the project (sitecustomize.py, .pth files) changing what the gate runs | Was a full-kit rule (F303); never fired | Seen once |
 | The bot account's own `gh auth setup-git` | Lean refuses every `gh auth` login change, so the owner runs it; on the game's PC it was needed once (15 Nov) | The owner finds it costs more than one step a month |
 | A false hold on the approved-list stop (a change that only adds to an approved behaviour's test) | The full kit held one on 15 Nov; lean's stop uses the counter's own judgement | It happens twice in the live week |

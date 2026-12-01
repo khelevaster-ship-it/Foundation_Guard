@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -36,7 +36,7 @@
+ HERE = os.path.dirname(os.path.abspath(__file__))
+ KIT = os.path.dirname(HERE)
+ LABEL = "FoundationGuard: "
+-DEPTH = 4                # how many shells inside shells are unwrapped (bash -c "eval '...'" ...); deeper: refused
++DEPTH = 1                # how many shells inside shells are unwrapped (bash -c "eval '...'" ...); deeper: refused
+ SUB_TIMEOUT = 5          # seconds for each git or process-list call; past it the step is refused (fail closed)
+ 
+ READ_ONLY = {"grep", "egrep", "fgrep", "rg", "ag", "cat", "type", "less", "more", "head", "tail", "wc", "echo",

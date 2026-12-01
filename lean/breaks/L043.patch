@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -570,7 +570,7 @@
+@@ -661,7 +661,7 @@
          p = norm(target if os.path.isabs(target) or re.match(r"^/[a-zA-Z]/", target) else os.path.join(cwd, target))
          d = os.path.dirname(p)
          d = d if os.path.isdir(d) else norm(cwd)

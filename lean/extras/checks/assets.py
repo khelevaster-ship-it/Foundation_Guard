@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C
 import rules as RU
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 EXT = {"png", "jpg", "jpeg", "tga", "tif", "tiff", "bmp", "psd", "exr", "hdr", "webp", "svg", "kra", "xcf", "gif", "dds",
        "wav", "ogg", "mp3", "flac", "aif", "aiff", "m4a", "opus",
        "fbx", "obj", "gltf", "glb", "blend", "dae", "abc", "usd", "usda", "usdz", "3ds", "max", "ma", "mb",
@@ -310,7 +310,7 @@ def main(argv):
     return 0 if ok else 1
 
 
-if __name__ == "__main__" and {"--help", "-h"} & set(__import__("sys").argv[1:]) and __import__("os").environ.get("FG_BREAK") != "help_flag":
+if __name__ == "__main__" and {"--help", "-h"} & set(__import__("sys").argv[1:]) and None != "help_flag":
     print(__doc__.strip()); raise SystemExit(0)                  # v0.8.5: asking for help never runs the command
 
 if __name__ == "__main__":

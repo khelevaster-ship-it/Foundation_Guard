@@ -15,7 +15,7 @@ Anything else still asks, with the plain reason. The gate still runs every check
 """
 import json, os, re
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 
 KINDS = ("table", "newest_on_top", "pins")
 ROW = re.compile(r"^\s*\|.*\|\s*$")

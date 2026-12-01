@@ -13,7 +13,7 @@ A guess from text, not a proof: the prompt says "looks weaker" and gives the rul
 """
 import json, os, re
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 
 # A project's own test macros count like the test libraries' own (the game's plain cores, 12 Nov: MYHYDRO_TEST(Grid, X)
 # { MYHYDRO_EXPECT(...); }: removing one of those checks, or a whole test, was called "doesn't look weaker").

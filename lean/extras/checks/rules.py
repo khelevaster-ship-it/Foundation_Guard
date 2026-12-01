@@ -28,7 +28,7 @@ import paths as P
 import funcs as FN
 from weaken import FIRST_WORDS
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 # sqrt, fmod and remainder are exact by the IEEE 754 standard on every machine, so they are allowed; these are not:
 MATH = r"sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|cbrt|hypot|pow|exp|exp2|expm1|log|log2|log10|log1p"
 MATH_F = "|".join(f"{m}f|{m}l" for m in MATH.split("|"))
@@ -662,7 +662,7 @@ def main(argv):
     print(rep)
     return 0 if ok else 1
 
-if __name__ == "__main__" and {"--help", "-h"} & set(__import__("sys").argv[1:]) and __import__("os").environ.get("FG_BREAK") != "help_flag":
+if __name__ == "__main__" and {"--help", "-h"} & set(__import__("sys").argv[1:]) and None != "help_flag":
     print(__doc__.strip()); raise SystemExit(0)                  # v0.8.5: asking for help never runs the command
 
 if __name__ == "__main__":

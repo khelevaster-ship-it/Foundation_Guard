@@ -32,7 +32,7 @@ import fnmatch, glob, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 KINDS = ("save", "load", "fingerprint")
 CPP = (".h", ".hh", ".hpp", ".c", ".cc", ".cpp", ".cxx", ".inl")
 PY = (".py",)
@@ -373,7 +373,7 @@ def main(argv):
     return code
 
 
-if __name__ == "__main__" and {"--help", "-h"} & set(sys.argv[1:]) and os.environ.get("FG_BREAK") != "help_flag":
+if __name__ == "__main__" and {"--help", "-h"} & set(sys.argv[1:]) and None != "help_flag":
     print(__doc__.strip()); raise SystemExit(0)
 
 if __name__ == "__main__":

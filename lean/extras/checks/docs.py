@@ -18,7 +18,7 @@ shrink. A push with a revert commit must touch REJECTED.md. A push that changes 
 import datetime, fnmatch, json, os, re, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 
 CODE_EXT = (".cpp", ".h", ".hpp", ".c", ".cc", ".cs", ".py", ".gd", ".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".rs", ".go", ".java", ".kt",
             ".swift", ".lua", ".m", ".mm", ".inl", ".ipp", ".hlsl", ".usf", ".ush", ".shader", ".gdshader")
@@ -529,7 +529,7 @@ def main(argv):
     ok, msg = check(cfg); print(msg); return 0 if ok else 1
 
 
-if __name__ == "__main__" and {"--help", "-h"} & set(__import__("sys").argv[1:]) and __import__("os").environ.get("FG_BREAK") != "help_flag":
+if __name__ == "__main__" and {"--help", "-h"} & set(__import__("sys").argv[1:]) and None != "help_flag":
     print(__doc__.strip()); raise SystemExit(0)                  # v0.8.5: asking for help never runs the command
 
 if __name__ == "__main__":

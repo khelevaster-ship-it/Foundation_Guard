@@ -214,10 +214,21 @@ def owner_yes(cfg, argv):
     if not n["hold"]:
         print(SAY + "nothing is waiting for your yes.")
         return 0
-    P.append(cfg, "owner_yes", {"commit": head(cfg["_root"]), "covers": n["hold"], "words": words[:300],
-                                "where": P.where()})
-    print(SAY + "your yes is recorded for %d line(s):\n" % len(n["hold"]) +
+    h = head(cfg["_root"])
+    print(SAY + "your yes would cover commit %s and these line(s):\n" % h[:7] +
           "\n".join("  - %s: %s" % (w, k) for k, w, _ in n["hold"]))
+    if not sys.stdin.isatty():                    # a pasted or piped yes never saw the list above
+        print(SAY + "the owner's yes is typed at the prompt in their own terminal; nothing was recorded.")
+        return 1
+    try:
+        typed = input("Type %s (the commit above) to say yes, anything else to stop: " % h[:7]).strip()
+    except EOFError:
+        typed = ""
+    if typed.lower() != h[:7].lower():
+        print(SAY + "not recorded.")
+        return 1
+    P.append(cfg, "owner_yes", {"commit": h, "covers": n["hold"], "words": words[:300], "where": P.where()})
+    print(SAY + "your yes is recorded for %d line(s)." % len(n["hold"]))
     return 0
 
 
@@ -235,7 +246,7 @@ def push(cfg, h, br):
 
 def main(argv):
     for k in [k for k in os.environ if k.startswith(("GIT_CONFIG", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME")) or
-              k in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "GIT_DIR", "GIT_WORK_TREE", "NODE_OPTIONS")]:
+              k in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "GIT_DIR", "GIT_WORK_TREE", "NODE_OPTIONS", "FG_BREAK")]:
         os.environ.pop(k, None)                   # no settings handed in from outside
     cfg = mains_rules(C.load())
     if "--owner-yes" in argv:

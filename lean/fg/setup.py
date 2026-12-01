@@ -13,7 +13,9 @@ What setup does:
   2. writes foundationguard.json if the project has none (fill in gate_command if setup can't find the tests);
   3. adds the refuse list and the status line to Claude Code's project settings (.claude/settings.json), keeping every
      other hook the project has, and replacing the full kit's hooks if they are there;
-  4. installs git's pre-push hook (.git/hooks/pre-push).
+  4. installs git's pre-push hook (.git/hooks/pre-push);
+  5. checks with gh that GitHub's lock on main is on (a pull request needed, no forced uploads) and stops if it is
+     off; it only warns when it can't tell (no gh, no GitHub remote).
 Kit updates come as one bundle a week: setup says when the last install was, and the status line shows it.
 """
 import datetime, json, os, re, shutil, subprocess, sys
@@ -165,6 +167,43 @@ def git_hook(root, remove=False):
     os.chmod(f, 0o755)
 
 
+def github_lock(root, branches):
+    """'on', 'off' or why it can't tell: GitHub's lock on each protected branch (a pull request needed, no forced
+    upload), read with the owner's gh. The refuse list stops the usual ways round it; the lock is what nothing on
+    this computer can skip, so setup won't finish without it."""
+    url = subprocess.run(["git", "-C", root, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    m = re.search(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(\.git)?/?$", url)
+    if not m:
+        return "no GitHub remote named origin"
+    repo = "%s/%s" % (m.group(1), m.group(2))
+
+    def api(path):
+        try:
+            p = subprocess.run(["gh", "api", path], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            return None, "gh (GitHub's command line) isn't installed or didn't answer"
+        if p.returncode != 0:
+            return None, (p.stderr or p.stdout).strip()[:160]
+        try:
+            return json.loads(p.stdout or "null"), None
+        except ValueError:
+            return None, "GitHub's answer wasn't readable"
+    for b in branches:
+        rules, err = api("repos/%s/rules/branches/%s" % (repo, b))
+        if err:
+            return "couldn't ask GitHub (%s)" % err
+        kinds = {r.get("type") for r in rules or [] if isinstance(r, dict)}
+        if "pull_request" in kinds:
+            continue
+        prot, err = api("repos/%s/branches/%s/protection" % (repo, b))
+        if prot and prot.get("required_pull_request_reviews") is not None:
+            continue
+        if err and "Not Found" not in err and "not protected" not in err.lower():
+            return "couldn't read the lock on %s (%s)" % (b, err)
+        return "off"
+    return "on"
+
+
 def status():
     rec = last_install()
     when = rec.get("when")
@@ -200,11 +239,23 @@ def main(argv):
     write_config(root)
     if "--strict" in argv or "--no-strict" in argv:
         set_strict(root, "--strict" in argv)
-    claude_settings(root)
-    git_hook(root)
     sys.path.insert(0, os.path.join(INSTALLED, "fg"))
     import config as C
-    unused = C.unused(C.load(root))
+    cfg = C.load(root)
+    lock = github_lock(root, cfg.get("protected_branches") or ["main"])
+    if lock == "off" and "--without-github-lock" not in argv:
+        say("STOPPED: GitHub's lock on %s is off, so anyone with the login could merge or overwrite it without the "
+            "checks. Turn it on in the repository's Settings > Rules (or Branches): require a pull request before "
+            "merging, and block forced uploads. Then run setup again. (A project that really has no lock: add "
+            "--without-github-lock, and know the kit's guard on this computer is then the only one.)"
+            % ", ".join(cfg.get("protected_branches") or ["main"]))
+        return 1
+    if lock not in ("on", "off"):
+        say("couldn't check GitHub's lock on main: %s. Make sure it is on (a pull request needed before merging, "
+            "no forced uploads); the refuse list alone can be got round by a determined helper." % lock)
+    claude_settings(root)
+    git_hook(root)
+    unused = C.unused(cfg)
     if unused:
         say("settings the lean kit doesn't use (harmless, listed so you know): " + ", ".join(unused) + ".")
     say("done. Start a new AI session so it loads the hooks. Uploads: python %s" %

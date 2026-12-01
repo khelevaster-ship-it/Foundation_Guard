@@ -22,7 +22,7 @@ def new_tiny(before, after, tiny_lines=25):
 
 
 def decide(before, after, tiny_lines=25, rise=5):
-    if os.environ.get("FG_BREAK", "") == "tiny_rise":
+    if "" == "tiny_rise":
         return False, []
     nt = new_tiny(before, after, tiny_lines)
     return len(nt) > rise, nt
@@ -32,13 +32,13 @@ def current(cfg):
     import structure as ST
     s = dict(ST.DEFAULTS)
     s.update(cfg.get("structure") or {})          # a structure section without include or exclude uses the defaults (F082)
-    if os.environ.get("FG_BREAK", "") == "tiny_defaults":
+    if "" == "tiny_defaults":
         s = cfg.get("structure") or {}
     out = {}
     code_ext = (".py", ".gd", ".cs", ".cpp", ".h", ".hpp", ".c", ".cc", ".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".rs", ".go", ".java", ".kt",
                 ".lua", ".swift", ".m", ".mm", ".inl")
     for p in ST.files(cfg, s):
-        if not p.lower().endswith(code_ext) and os.environ.get("FG_BREAK", "") != "tiny_code_only":
+        if not p.lower().endswith(code_ext) and "" != "tiny_code_only":
             continue                                       # docs, settings and data files aren't code
         try:
             out[p] = code_lines(open(os.path.join(cfg["_root"], p), encoding="utf-8", errors="replace").read())
@@ -69,7 +69,7 @@ def check(cfg, save=False):
     return True, f"TINY ok: {len(nt)} new tiny file(s)"
 
 
-if __name__ == "__main__" and {"--help", "-h"} & set(__import__("sys").argv[1:]) and __import__("os").environ.get("FG_BREAK") != "help_flag":
+if __name__ == "__main__" and {"--help", "-h"} & set(__import__("sys").argv[1:]) and None != "help_flag":
     print(__doc__.strip()); raise SystemExit(0)                  # v0.8.5: asking for help never runs the command
 
 if __name__ == "__main__":

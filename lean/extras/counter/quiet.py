@@ -8,7 +8,7 @@ loads.
 """
 import os, subprocess
 
-BREAK = lambda k: os.environ.get("FG_BREAK", "") == k
+BREAK = lambda k: "" == k
 
 
 class _Quiet(subprocess.Popen):

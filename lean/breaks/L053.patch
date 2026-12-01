@@ -1,6 +1,6 @@
 --- a/extras/strict/reader.py
 +++ b/extras/strict/reader.py
-@@ -101,6 +101,7 @@
+@@ -108,6 +108,7 @@
  
  
  def program_strings(code):

@@ -15,7 +15,7 @@ SCOPE = re.compile(r"(^|\s)(class|struct|interface|enum|namespace|record|union|m
 MODS = re.compile(r"^(?:(?:@[\w.]+(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?|\[[^\[\]]*\]|[A-Z][A-Z0-9_]{2,}\s*\([^()]*(?:\([^()]*(?:\([^()]*\)[^()]*)*\)[^()]*)*\))\s*)+")
 
 
-_BRK = lambda k: os.environ.get("FG_BREAK", "") == k
+_BRK = lambda k: "" == k
 JS_EXT = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")      # JavaScript and TypeScript (web pack, 11 Nov)
 HTML_EXT = (".html", ".htm")
 NO_RAW_R = (".py", ".cs", ".java") + JS_EXT + HTML_EXT
@@ -261,7 +261,7 @@ _CLEAN = {}
 def clean_lines(lines, ext=""):
     """Comment-, string- and #if 0-free copy of the lines (same count). Keeps braces of code only. The size check
     cleans each file several times over (blocks, functions, imports, boundaries), so one run remembers each answer."""
-    key = (ext, os.environ.get("FG_BREAK", ""), "\n".join(lines))
+    key = (ext, "", "\n".join(lines))
     if key in _CLEAN:
         return list(_CLEAN[key])
     cl = _Cleaner(ext)

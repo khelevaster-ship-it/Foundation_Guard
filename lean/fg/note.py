@@ -129,6 +129,7 @@ def text(n, short=False):
 
 
 def main(argv):
+    os.environ.pop("FG_BREAK", None)              # the full kit's old test switch never reaches the counts
     cfg = C.load()
     n = build(cfg)
     body = text(n, short="--daily" in argv)

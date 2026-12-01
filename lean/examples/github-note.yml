@@ -1,5 +1,6 @@
 # FoundationGuard lean: the merge note on each pull request into main, refreshed once a day.
-# Copy to .github/workflows/foundationguard-note.yml. Pin KIT_REF to the kit version you installed.
+# Copy to .github/workflows/foundationguard-note.yml. KIT_REF is a full commit, never a branch name: set it to the kit
+# version you installed (`git -C <kit clone> rev-parse HEAD`), and change it only when you install a new kit.
 # The kit is fetched from its own public repository at that version, never from the branch being reviewed, so a change
 # on the work branch can't change what the note says.
 name: FoundationGuard note
@@ -13,7 +14,7 @@ permissions:
   pull-requests: write
 env:
   KIT_REPO: https://github.com/khelevaster-ship-it/foundation_guard
-  KIT_REF: lean-core           # pin to a commit once installed
+  KIT_REF: 7e4a370ba421799eb9d871b9f459c3d47d60bb09   # a full commit; a branch could move under you
 jobs:
   note:
     runs-on: ubuntu-latest
@@ -24,6 +25,8 @@ jobs:
       - name: Fetch the kit at the pinned version
         run: |
           git clone --quiet "$KIT_REPO" "$RUNNER_TEMP/kit"
+          case "$KIT_REF" in *[!0-9a-f]*|"") echo "KIT_REF must be a full commit"; exit 1;; esac
+          [ ${#KIT_REF} -eq 40 ] || { echo "KIT_REF must be a full 40-character commit"; exit 1; }
           git -C "$RUNNER_TEMP/kit" checkout --quiet "$KIT_REF"
       - name: Write the note on each open pull request into main
         env:
@@ -32,7 +35,7 @@ jobs:
           for pr in $(gh api "repos/${{ github.repository }}/pulls?base=main&state=open" --jq '.[].number'); do
             git fetch --quiet origin "pull/$pr/head:fg-pr-$pr"
             git checkout --quiet "fg-pr-$pr"
-            python "$RUNNER_TEMP/kit/lean/fg/note.py" --merge > note.md || true
+            python "$RUNNER_TEMP/kit/lean/fg/note.py" --merge > note.md     # a failing note fails the check
             body=$(printf '%s\n\n<!-- foundationguard-note -->' "$(cat note.md)")
             id=$(gh api "repos/${{ github.repository }}/issues/$pr/comments" --jq '.[] | select(.body | contains("<!-- foundationguard-note -->")) | .id' | head -1)
             if [ -n "$id" ]; then

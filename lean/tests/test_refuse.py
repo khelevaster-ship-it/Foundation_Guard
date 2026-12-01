@@ -102,11 +102,11 @@ def test_forced_and_unchecked_uploads(proj):
 
 def test_github_logins_and_settings(proj):
     for c in ("gh auth token", "gh auth login", "gh auth setup-git", "git credential fill",
-              "git config --global credential.helper store", "gh pr merge 5 --admin",
+              "git config --global credential.helper store", "gh pr merge 5 --admin", "gh pr merge 5",
               "gh api -X PUT repos/o/r/branches/main/protection", "gh api --method DELETE repos/o/r/rulesets/1",
               "gh repo edit --visibility public"):
         assert refused(proj, c), c
-    for c in ("gh auth status", "gh api repos/o/r/pulls", "gh pr merge 5", "gh api repos/o/r/branches/main/protection",
+    for c in ("gh auth status", "gh api repos/o/r/pulls", "gh pr view 5", "gh pr create --fill", "gh api repos/o/r/branches/main/protection",
               "cmdkey /list:LAPTOP", "git config --get credential.helper"):
         assert not refused(proj, c), c
 
@@ -116,7 +116,8 @@ def test_github_logins_and_settings(proj):
 def test_deleting_the_project_or_a_drive(proj):
     for c in ("rm -rf .git", "rm -rf %s" % proj, "rm -rf /", "rm -rf ~", "rm -fr ./.git",
               "Remove-Item -Recurse -Force .git", "Format-Volume -DriveLetter D", "rd /s /q .git"):
-        assert refused(proj, c), c
+        code, why = run(proj, c)
+        assert code == 2 and ("deleting the project" in why or "formatting" in why), (c, why)
     for c in ("rm -rf build", "rm -rf Saved/Temp", "rm a.txt", "rm -r scratch/.gitkeep"):
         assert not refused(proj, c), c
 
@@ -256,3 +257,114 @@ def test_the_check_flag(proj):
     assert p.returncode == 2
     p = subprocess.run([sys.executable, REFUSE, "--check", "ls"], capture_output=True, text=True, cwd=proj)
     assert p.returncode == 0 and "allowed" in p.stdout
+
+
+# ---------- outside review 2 (1 Dec 2026): other spellings of the same losses ----------
+
+def test_checking_out_a_saved_version_over_changed_files(proj):
+    dirty(proj)
+    for c in ("git checkout HEAD a.txt", "git checkout main~0 a.txt", "git checkout work a.txt", "git checkout a.txt",
+              "git checkout --theirs a.txt"):
+        assert refused(proj, c), c
+    for c in ("git checkout work", "git checkout -b other", "git checkout --detach HEAD", "git checkout -p HEAD a.txt"):
+        assert not refused(proj, c), c
+
+
+def test_find_deleting_the_project(proj):
+    os.makedirs(os.path.join(proj, "Saved", "Shots"))
+    for c in ("find . -delete", "find . -name '*.txt' -delete", "find -delete", "find %s -type f -delete" % proj,
+              "find . -exec rm -f {} +", "find . -name x -execdir rm {} ;", "find .git -delete"):
+        assert refused(proj, c), c
+    for c in ("find Saved/Shots -type f -delete", "find . -name '*.txt'", "find . -exec grep -l x {} +",
+              "cd Saved && find Shots -delete"):
+        assert not refused(proj, c), c
+
+
+def test_emptying_the_project_with_a_wildcard_or_pwd(proj):
+    for c in ("rm -rf *", "rm -rf ./*", "rm -rf .*", 'rm -rf "$PWD"', "rm -rf $(pwd)", "rm -rf ${PWD}/*",
+              "Remove-Item -Recurse -Force *", "cd Saved && rm -rf ../*", "rm -rf $HOME", "rm -rf .git/*"):
+        assert refused(proj, c), c
+    for c in ("rm -rf Saved/Shots/*", "rm -rf build/*", 'rm -rf "$PWD/build"', "rm *.tmp"):
+        assert not refused(proj, c), c
+
+
+def test_deleting_inside_git(proj):
+    for c in ("rm -rf .git/objects", "rm -rf .git/refs/heads", "Remove-Item -Recurse .git/logs"):
+        assert refused(proj, c), c
+
+
+def test_settings_files_pulled_in_with_include(proj):
+    for c in ("git -c include.path=/tmp/evil.cfg push", "git -c includeIf.onbranch:work.path=/tmp/e push",
+              "git --config-env=core.hooksPath=X push", "git --config-env core.hooksPath=X push",
+              "git config include.path /tmp/x", "git config --global include.path /tmp/x"):
+        assert refused(proj, c), c
+    for c in ("git config --get include.path", "git config --list", "git -c user.name=x commit -m y"):
+        assert not refused(proj, c), c
+
+
+def test_short_programs_that_write_hooks_or_settings(proj):
+    for c in ("""python -c "open('.git/hooks/pre-push','w').write('x')" """,
+              """python3 -c "from pathlib import Path; Path('.git/hooks/pre-push').write_text('x')" """,
+              """node -e "require('fs').writeFileSync('.git/hooks/pre-push','x')" """,
+              """python -c "import shutil; shutil.copy('x', '.git/config')" """,
+              """python -c "import subprocess; subprocess.run(['git','config','core.hooksPath','/tmp'])" """,
+              "python - <<'EOF'\nopen('.claude/settings.json', 'w').write('{}')\nEOF"):
+        assert refused(proj, c), c
+    for c in ("""python -c "print(open('.git/config').read())" """, "python -I tools/report.py > out.txt",
+              "python - <<'EOF'\nprint(open('.git/HEAD').read())\nEOF"):
+        assert not refused(proj, c), c
+
+
+def test_owner_steps_in_any_spelling(proj):
+    lean = os.path.dirname(KIT)
+    for c in ("cd %s && python setup.py" % KIT, "cd %s && python ./update.py" % KIT, "python %s/setup.py" % KIT,
+              "cd %s && python -m fg.setup" % lean, "python gate.py --owner-yes yes", "py gate.py --owner-yes=ok"):
+        assert refused(proj, c), c
+    for c in ("python setup.py install", "cd %s && python gate.py" % KIT, "grep owner-yes %s/gate.py" % KIT):
+        assert not refused(proj, c), c
+
+
+def test_merges_and_branch_moves_on_github(proj):
+    for c in ("gh pr merge 12 --squash", "gh pr merge 12", "gh pr merge --auto 12",
+              "gh api --method PATCH repos/o/r/git/refs/heads/main -f sha=x", "gh api -X POST repos/o/r/git/refs -f ref=x",
+              "gh api -X PUT repos/o/r/pulls/3/merge", "gh api repos/o/r/merges -f base=main -f head=work",
+              "gh api -X PUT repos/o/r/contents/a.txt -f message=x", "curl -X PUT https://api.github.com/repos/o/r/pulls/3/merge"):
+        assert refused(proj, c), c
+    for c in ("gh pr create --fill", "gh pr view 3", "gh api repos/o/r/git/refs/heads/main",
+              "gh api -X POST repos/o/r/issues/3/comments -f body=x", "gh pr ready 3"):
+        assert not refused(proj, c), c
+
+
+def test_shells_inside_shells_are_read_deeper_and_too_deep_is_refused(proj):
+    dirty(proj)
+    for c in ("""bash -c "bash -c 'eval git reset --hard'" """, """sh -c "eval \\"bash -c 'git reset --hard'\\"" """,
+              "eval eval eval eval eval eval git status"):
+        assert refused(proj, c), c
+    for c in ("""bash -c "bash -c 'git status'" """, "eval eval git status"):
+        assert not refused(proj, c), c
+
+
+# ---------- found by the variant tester (tools/fuzz.py), 1 Dec 2026 ----------
+
+def test_guarded_places_spelled_with_home_or_a_folder_above(proj, tmp_path):
+    home = tmp_path / "home"
+    (home / ".foundationguard" / "kit" / "fg").mkdir(parents=True)
+    e = {"HOME": str(home), "USERPROFILE": str(home)}
+    for c in ("rm ~/.foundationguard/kit/fg/refuse.py", "echo x > ~/.foundationguard/kit/fg/refuse.py",
+              "rm -rf $HOME/.foundationguard", "mv ~/.foundationguard ~/old", "rm -rf .claude", "rm -rf .git/hooks",
+              "mv .claude ../c"):
+        assert run(proj, c, env=e)[0] == 2, c
+    for c in ("cat ~/.foundationguard/kit/fg/refuse.py", "rm -rf ~/scratch", "rm -rf .claude/tmp"):
+        assert run(proj, c, env=e)[0] == 0, c
+
+
+def test_plumbing_that_writes_over_changed_files(proj):
+    for c in ("git rm -f a.txt", "git checkout-index -f a.txt", "git checkout-index -f -a", "git read-tree -u --reset HEAD"):
+        assert not refused(proj, c), c                # a clean folder: nothing to lose
+    dirty(proj)
+    for c in ("git rm -f a.txt", "git rm -qf a.txt", "git checkout-index -f a.txt", "git checkout-index -f -a",
+              "git read-tree -u --reset HEAD"):
+        assert refused(proj, c), c
+    for c in ("git rm --cached a.txt", "git rm -f --cached a.txt", "git read-tree HEAD", "git rm -n -f a.txt",
+              "rm -rf \\\n  build"):
+        assert not refused(proj, c), c

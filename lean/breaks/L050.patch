@@ -1,6 +1,6 @@
 --- a/extras/strict/reader.py
 +++ b/extras/strict/reader.py
-@@ -61,6 +61,7 @@
+@@ -68,6 +68,7 @@
  def values(text):
      """NAME -> value for every value set on the line, in the shell's and PowerShell's and cmd's ways."""
      v = {}
