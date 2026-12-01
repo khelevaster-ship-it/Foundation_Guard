@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -92,7 +92,7 @@
+             while i < len(lines) and lines[i].strip() != tag:
+                 body.append(lines[i]); i += 1
+             i += 1
+-            if shell:
++            if False:
+                 code.append("\n".join(body))
+             elif not quote:
+                 code += [a or b for a, b in SUBST.findall("\n".join(body))]

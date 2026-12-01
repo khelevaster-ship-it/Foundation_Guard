@@ -12,11 +12,14 @@ The checks, in order (the quick ones first, so a long test run isn't wasted):
   5. every approved behaviour's check ran and passed;
   6. the extras the project lists ("extras": code shape, docs ...), each a command that must exit 0;
   7. a change to a check that guards an approved behaviour waits for the owner's yes.
+How the checks run (gate_command, extras, the pass line ...) is read from main's foundationguard.json, never the
+work branch's: a change to it takes effect once the owner merges it. Test settings handed in through the environment
+(PYTHONPATH, PYTEST_ADDOPTS, GIT_CONFIG ...) are dropped.
 Never forced, never tags, never a protected branch, never a folder with changes not committed. If the commit or the
 folder changes while the checks run, nothing uploads. Every run leaves a receipt (fg/proof.py), and the pass is recorded
 in the kit's stamped book, which the git pre-push hook reads, so a push made any other way must be the same commit.
 """
-import os, re, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C
@@ -26,6 +29,34 @@ import secretscan as S
 import note as N
 
 SAY = "FoundationGuard: "
+
+
+RUN_KEYS = ("gate_command", "gate_pass_regex", "test_log", "extras", "approved_file", "check_command", "secret_scan",
+            "commit_message_block", "gate_timeout_s", "check_timeout_s", "protected_branches", "work_branch")
+
+
+def mains_rules(cfg):
+    """cfg with how the checks run taken from main's foundationguard.json, when main has one."""
+    base = N.main_ref(cfg)
+    if not base:
+        return cfg
+    p = C.git(cfg["_root"], "show", "%s:foundationguard.json" % base)
+    if p.returncode != 0:
+        return cfg
+    try:
+        mains = json.loads(p.stdout.lstrip("\ufeff"))
+    except ValueError:
+        return cfg
+    out = dict(cfg)
+    for k in RUN_KEYS:
+        if k in mains or k in C.DEFAULTS:
+            out[k] = mains.get(k, C.DEFAULTS.get(k))
+        else:
+            out.pop(k, None)
+    if any(out.get(k) != cfg.get(k) for k in RUN_KEYS):
+        print(SAY + "this branch changes how the checks run (foundationguard.json); main's way is used until the owner "
+                    "merges it.")
+    return out
 
 
 def head(root):
@@ -203,9 +234,10 @@ def push(cfg, h, br):
 
 
 def main(argv):
-    for k in [k for k in os.environ if k.startswith("GIT_CONFIG") or k in ("PYTEST_ADDOPTS", "GIT_DIR", "GIT_WORK_TREE")]:
+    for k in [k for k in os.environ if k.startswith(("GIT_CONFIG", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME")) or
+              k in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "GIT_DIR", "GIT_WORK_TREE", "NODE_OPTIONS")]:
         os.environ.pop(k, None)                   # no settings handed in from outside
-    cfg = C.load()
+    cfg = mains_rules(C.load())
     if "--owner-yes" in argv:
         return owner_yes(cfg, argv)
     root = cfg["_root"]

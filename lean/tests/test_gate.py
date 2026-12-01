@@ -223,10 +223,15 @@ def test_two_uploads_in_a_row(proj, env):
 
 
 def set_cfg(proj, env, **kv):
+    """The owner's own change to the settings, on main (the gate reads how the checks run from main)."""
+    sh(proj, "git", "checkout", "-q", "main", env=env)
     p = os.path.join(proj, "foundationguard.json")
     cfg = json.load(open(p))
     cfg.update(kv)
     commit(proj, env, "foundationguard.json", json.dumps(cfg))
+    sh(proj, "git", "push", "-q", "--no-verify", "origin", "main", env=env)
+    sh(proj, "git", "checkout", "-q", "work", env=env)
+    sh(proj, "git", "merge", "-q", "--ff-only", "main", env=env)
 
 
 def test_a_folder_changed_by_the_checks_uploads_nothing(proj, env):
@@ -254,3 +259,24 @@ def test_the_daily_list(proj, env):
     p = sh(proj, sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "note.py"), "--daily", env=env)
     assert "removes 1 check" in p.stdout and "lakes" in p.stdout
     assert os.path.exists(os.path.join(proj, ".git", "foundationguard", "daily.md"))
+
+
+def test_how_the_checks_run_comes_from_main(proj, env):
+    commit(proj, env, "tests/test_lakes.py", "def test_lakes():\n    assert 1 > 2\n")
+    cfg = json.load(open(os.path.join(proj, "foundationguard.json")))
+    cfg["gate_command"] = "%s -c \"open('out/junit.xml', 'w').write('<testsuite/>')\"" % sys.executable
+    commit(proj, env, "foundationguard.json", json.dumps(cfg), "a quicker gate")
+    p = gate(proj, env)
+    assert p.returncode != 0 and "main's way is used" in p.stdout, p.stdout
+    assert remote_head(proj, env) == ""
+
+
+def test_test_settings_handed_in_are_dropped(proj, env, tmp_path):
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    (fake / "conftest.py").write_text("")
+    (fake / "sitecustomize.py").write_text("import os\nos.environ['PYTEST_ADDOPTS'] = '--deselect tests/test_lakes.py::test_lakes'\n")
+    commit(proj, env, "tests/test_lakes.py", "def test_lakes():\n    assert 1 > 2\n")
+    p = gate(proj, dict(env, PYTHONPATH=str(fake)))
+    assert p.returncode != 0, p.stdout
+    assert remote_head(proj, env) == ""

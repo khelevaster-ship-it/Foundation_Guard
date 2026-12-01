@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -70,7 +70,7 @@
+@@ -101,7 +101,7 @@
              continue
          h, msg = entry.strip().split("\x00", 1)
          for r in rules:

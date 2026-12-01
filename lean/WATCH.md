@@ -8,11 +8,11 @@ The refuse list catches the plain spellings. These odd ones were rules in the fu
 
 | From | What | Seen |
 |---|---|---|
-| F025 | Here-strings, text piped into a shell, computed command names, perl argument lists and git prune are read and blocked | Second fresh-round misses (9 Nov) |
+| F025 | Computed command names and perl argument lists are read and blocked (here-strings, text piped into a shell and git prune became rules in part B: L017, L018) | Second fresh-round misses (9 Nov) |
 | F220 | A `git show` or `git cat-file` (without `--filters`) whose output lands on a file kept in Git LFS (> FILE, >> FILE, piped to tee FILE, also inside bash -c) is blocked, an | The build thread, 12 Nov 16:29 UTC (section 15's advice, git show HEAD:path > pa |
 | F222 | A command built on the same line is read as it will run: a value set earlier on the line (`x="git push --force"; eval $x`, `c=push; git $c --force`, `b="$a push"`) and th | Two outside reviews, 12 Nov (review 2: four ways round the force-push block, all |
 | F223 | In a short program that runs commands (`python -c`, `node -e` and the like), any `git` or `gh` text counts, also inside escaped quotes or a string the program hands to `e | Outside review 2, 12 Nov (reproduced) |
-| F229 | A command inside braces or after a shell word is read as a command: a function's body (`f(){ git push --force; }; f`, `function f { ...; }`), a `{ ...; }` group, and what | Outside review 3 (Grok, 12 Nov: the function form and `bash -c` or `eval` around |
+| F229 | Now a rule (part B, L016) for functions, `{ }` groups and if/while/until; still watched for other shell words. A command inside braces or after a shell word is read as a command: a function's body (`f(){ git push --force; }; f`, `function f { ...; }`), a `{ ...; }` group, and what | Outside review 3 (Grok, 12 Nov: the function form and `bash -c` or `eval` around |
 | F230 | The words handed to a function defined on the line, or set with `set --`, are written in where `"$@"`, `$*` or `$1` stand: `set -- git push --force; "$@"`, `f() { git "$@ | Outside review 3 (Grok, 12 Nov: `set --` with `"$@"` went through; reproduced, w |
 | F231 | More ways to set a value from words on the same line are read: bash's `$'...'` quotes (`$'\x67it' push --force`), `read NAME <<< "words"`, `printf -v NAME`, `declare -n`, | Outside review 3 (Grok, 12 Nov: asked for other ways to build a command from wor |
 | F232 | PowerShell's and cmd's ways to run words are read: `Invoke-Expression` and `iex`, a value set with `$x = "..."`, a script block given to a command (`Invoke-Command -Scrip | Outside review 3 (Grok, 12 Nov: `$x="git push --force"; Invoke-Expression $x` an |
@@ -27,3 +27,17 @@ The refuse list catches the plain spellings. These odd ones were rules in the fu
 | A false hold on the approved-list stop (a change that only adds to an approved behaviour's test) | The full kit held one on 15 Nov; lean's stop uses the counter's own judgement | It happens twice in the live week |
 | A heavy job started by a script whose name is not in job_patterns (safe_push.sh runs the tests inside) | The project's job_patterns decide; the refuse list matches only what the command line runs | The game is slowed by one |
 | Words in a python -c or node -e program that run git discards | Odd spelling (see F223 above) | Seen from a helper |
+
+## From part B (1 Dec 2026): the full kit's scripted attempts replayed through lean
+
+184 steps the full kit stopped in its own tests were replayed with the worst case assumed (work to lose, the game
+running). 92 are refused; the rest are sorted in `attacks_sorted.csv` (project files, fg-kit/lean/partb). Still let
+through and watched:
+
+| What | Count | What covers it now | Becomes a rule if |
+|---|---|---|---|
+| A forced upload spelled at run time (a value, eval, `$'...'`, PowerShell iex, cmd %x%, python -c) | 32 | GitHub's locks on main and the work branch refuse forced uploads and deletes; the pre-push hook checks the commit | GitHub's lock is ever off on a branch helpers use |
+| A discard spelled at run time (the same ways, or perl/ruby/python running git) | 11 | Nothing: possible loss of uncommitted work | Seen once from a helper (can't be undone) |
+| A file written over from history, `git show HEAD:f > f` | 8 | Nothing: possible loss of uncommitted changes to that file | Seen once from a helper |
+| A heavy job run as `cat script | bash` or `find -exec bash` | 3 | Nothing: slows the game, nothing lost | The game is slowed by one |
+

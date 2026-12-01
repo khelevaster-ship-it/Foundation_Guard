@@ -14,8 +14,8 @@ A small guard for AI coding helpers, for an owner who doesn't read code. It does
 One thing still stops an upload until the owner says yes: a change to a check that guards a behaviour the owner
 approved. The owner says yes in their own terminal.
 
-This is the lean kit, built and tested on its own branch beside the full kit (step 3 of the lean plan). It has not yet
-been tried on a real project (parts B and C of the plan's test).
+This is the lean kit, built and tested on its own branch beside the full kit (step 3 of the lean plan), then attacked
+with the full kit's own scripted attempts (part B). It has not yet been tried on a real project (part C).
 
 ## What is in it
 
@@ -29,7 +29,7 @@ been tried on a real project (parts B and C of the plan's test).
 | Setup | fg/setup.py, fg/config.py | The owner's install, the hooks, the one status line |
 | Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
 
-The core is about 1,600 lines with no test switches. Each of its 35 rules (APPROVED.md) is proven by a patch that breaks
+The core is about 2,050 lines with no test switches. Each of its 42 rules (APPROVED.md) is proven by a patch that breaks
 it, applied to a throwaway copy of the kit: `python tools/core_rows.py --prove`.
 
 ## Install (the owner, in their own terminal)
@@ -66,8 +66,12 @@ request and refreshes it daily.
 
 ## Limits
 
-- It catches the plain spellings of risky commands, which is what helpers actually type. An odd spelling can slip past.
-  Uploads are covered whatever the spelling, and GitHub's lock holds main.
+- It catches the plain spellings of risky commands, which is what helpers actually type, and the same steps inside
+  shell structures. A command built at run time (a value, eval, a program running git) can slip past. Uploads are
+  covered whatever the spelling by the pre-push hook and GitHub's locks on main and the work branch; a local discard
+  spelled that way is not (WATCH.md).
+- How the checks run (gate_command and the rest) is read from main's foundationguard.json, so a change to it on the work
+  branch takes effect only after the owner merges it.
 - A weakened check is shown in the note, not stopped (except for approved behaviours). It can sit on the work branch
   until the daily list or the merge note shows it.
 - Tested only with Claude Code. Every other AI tool is untested.

@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -271,7 +271,7 @@
+@@ -335,7 +335,7 @@
          return "it removes git's own way back to lost work"
      if sub == "update-ref" and ("-d" in args or "--delete" in args):
          return "deleting a ref by hand can lose commits for good"

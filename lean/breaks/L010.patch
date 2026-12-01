@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -381,7 +381,7 @@
+@@ -472,7 +472,7 @@
  
  def owner_step(w):
      joined = " ".join(w).replace("\\", "/")

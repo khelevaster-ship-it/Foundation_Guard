@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -165,7 +165,7 @@
+@@ -196,7 +196,7 @@
      if not ok:
          print(SAY + "the gate did not pass (receipt %s): nothing uploaded." % rid)
          return 1

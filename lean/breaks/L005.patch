@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -252,7 +252,7 @@
+@@ -313,7 +313,7 @@
          return "re-pointing git's checks (core.hooksPath) would switch the upload check off"
      flags = short_flags(args)
      if sub == "push":

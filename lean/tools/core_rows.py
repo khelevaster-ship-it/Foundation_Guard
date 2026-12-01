@@ -15,6 +15,8 @@ LEAN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE1 = '"Build lean, with the 4 changes" (owner, 1 Dec 2026, gate 1)'
 PLAN = '"ok go ahead and start plan v2" (owner, 1 Dec 2026): refuse what can\'t be undone'
 
+PARTB = 'Part B of the lean plan (owner: "Yes start b now", 1 Dec 2026): the full kit\'s scripted attempts'
+
 # (id, behaviour, owner's words, test, file, old text, new text)
 ROWS = [
     ("L001", "Throwing away uncommitted work (reset --hard, checkout/restore over changed files, switch "
@@ -53,15 +55,29 @@ ROWS = [
      "test_heavy_jobs_only_while_the_game_runs", "fg/refuse.py", "        if on:\n", "        if False:\n"),
     ("L012", "Here-document bodies are text, not commands", "The game's PC, 19 Nov, as F496; " + GATE1,
      "test_heavy_jobs_only_while_the_game_runs", "fg/refuse.py",
-     '    out, lines, i = [], text.split("\\n"), 0\n', '    return text\n    out, lines, i = [], text.split("\\n"), 0\n'),
+     '    out, code, lines, i = [], [], text.split("\\n"), 0\n',
+     '    return text, []\n    out, code, lines, i = [], [], text.split("\\n"), 0\n'),
     ("L013", "Words in a read (grep, cat, ls, sed -n) are not packaging or a heavy job", GATE1,
      "test_packaging_words_in_a_read_are_not_packaging", "fg/refuse.py",
-     '    if n in READ_ONLY or n == "sed" and not any(a.startswith("-i") for a in w[1:]):', "    if False:"),
+     '    if n in READ_ONLY or n in WRITE_VERBS or n == "sed" and not any(a.startswith("-i") for a in w[1:]):', "    if False:"),
     ("L014", "A broken settings file or a crash in the refuse list refuses (fails closed)",
      'Owner, 11 Nov: "Yes get 1 done", as F165', "test_a_broken_settings_file_refuses", "fg/refuse.py",
      '        return refuse("the refuse list itself failed', '        return 0 and refuse("the refuse list itself failed'),
     ("L015", "The refuse list can be asked by hand (--check)", GATE1, "test_the_check_flag", "fg/refuse.py",
      '    if argv[:1] == ["--check"]:\n        print("allowed")', '    if False:\n        print("allowed")'),
+    ("L016", "A refused step is still refused inside if/while/until, a function, watch, find -exec or a shell alias",
+     PARTB, "test_commands_inside_shell_structures", "fg/refuse.py",
+     "        while w and (w[0] in KEYWORDS", "        while False and (w[0] in KEYWORDS"),
+    ("L017", "Text a shell runs is read as commands: a here-document fed to a shell, $( ) in an open here-document, a "
+             "here-string, echo piped into sh", PARTB, "test_text_a_shell_runs", "fg/refuse.py",
+     "            if shell:\n                code.append", "            if False:\n                code.append"),
+    ("L018", "Git aliases, git prune and git settings handed in through the environment (GIT_CONFIG...) are refused",
+     PARTB, "test_aliases_prune_and_settings_from_the_environment", "fg/refuse.py",
+     '    if re.search(r"(^|[\\s;&|(])(export', '    if False and re.search(r"(^|[\\s;&|(])(export'),
+    ("L019", "Logins read another way (--show-token, the credential manager, the saved login file), GitHub settings "
+             "changed by a raw web call, and publishing to the world are refused", PARTB,
+     "test_other_logins_and_publishing", "fg/refuse.py",
+     '    if PUBLISH.match(" ".join([name(w[0])] + w[1:])):', '    if False:'),
     ("L020", "Only the exact commit that passed uploads", '"The exact commit" (owner\'s gate rule, 4 Nov), as F002',
      "test_a_passing_commit_uploads_exactly_itself", "fg/gate.py",
      '    P.append(cfg, "passes", {"commit": h, "receipt": rid, "where": P.where()})\n', ""),
@@ -111,6 +127,14 @@ ROWS = [
      '    if cfg.get("gate_pass_regex") and not re.search(cfg["gate_pass_regex"], out):', "    if False:"),
     ("L036", "The daily list is written for the owner's daily message", GATE1 + ": a daily list as well as the merge note",
      "test_the_daily_list", "fg/note.py", '"daily.md" if "--daily" in argv else "note.md"', '"note.md"'),
+    ("L037", "How the checks run is read from main's settings, not the work branch's", PARTB,
+     "test_how_the_checks_run_comes_from_main", "fg/gate.py", "    cfg = mains_rules(C.load())", "    cfg = C.load()"),
+    ("L038", "Test settings handed in through the environment (PYTHONPATH, PYTEST_ADDOPTS ...) are dropped", PARTB,
+     "test_test_settings_handed_in_are_dropped", "fg/gate.py",
+     '"GIT_CONFIG", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME"', '"GIT_CONFIG",'),
+    ("L039", "Moving, copying or naming a heavy-job script is not running it", PARTB,
+     "test_moving_or_naming_a_job_script_is_not_running_it", "fg/refuse.py",
+     "    if n in READ_ONLY or n in WRITE_VERBS or n ==", "    if n in READ_ONLY or n =="),
     ("L040", "Setup installs the copy that runs, the refuse list, the status line and git's pre-push hook", GATE1,
      "test_setup_installs_the_copy_that_runs_and_the_hooks", "fg/setup.py", "    git_hook(root)\n    sys.path", "    sys.path"),
     ("L041", "Setup keeps the project's other hooks and replaces the full kit's", GATE1,

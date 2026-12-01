@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -158,7 +158,7 @@
+@@ -189,7 +189,7 @@
      t0 = time.time()
      ok, report, n = checks(cfg)
      last = (report.strip().splitlines() or ["(no report)"])[-1]

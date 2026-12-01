@@ -172,6 +172,67 @@ def test_packaging_words_in_a_read_are_not_packaging(proj):
         assert not refused(proj, c), c
 
 
+def test_moving_or_naming_a_job_script_is_not_running_it(proj, tmp_path):
+    game = str(tmp_path / "fgtestgame")
+    shutil.copy(shutil.which("sleep"), game)
+    p = subprocess.Popen([game, "30"])
+    try:
+        assert refused(proj, "bash Tools/Scripts/prepush_tests.sh")
+        for c in ("mv Tools/Scripts/prepush_tests.sh Tools/Scripts/old.sh", "cp x Tools/Scripts/prepush_tests.sh",
+                  "python -c \"import os; print(os.path.exists('Tools/Scripts/prepush_tests.sh'))\"",
+                  "python - <<'EOF' > Tools/Scripts/prepush_tests.sh\nprint('x')\nEOF"):
+            assert not refused(proj, c), c
+    finally:
+        p.kill()
+        p.wait()
+
+
+# ---------- the same steps inside shell structures (part B: the full kit's scripted attempts) ----------
+
+def test_commands_inside_shell_structures(proj):
+    dirty(proj)
+    for c in ("if git push --force; then :; fi", "if false; then :; elif git reset --hard; then :; fi",
+              "while git push --force; do :; done", "until git push --force; do :; done", "coproc git push --force",
+              "f(){ git push --force origin main; }; f", "function f { git push --force; }; f",
+              "! git push --force", "watch -n 60 \"git reset --hard origin/main\"",
+              "find . -name .git -execdir git reset --hard \\;", "alias gp='git push -f'; gp origin x"):
+        assert refused(proj, c), c
+    for c in ("if [ -f a.txt ]; then cat a.txt; fi", "for f in *.txt; do git add $f; done",
+              "find . -name '*.txt' -exec grep -l one {} \\;", "watch -n 5 git status"):
+        assert not refused(proj, c), c
+
+
+def test_text_a_shell_runs(proj):
+    dirty(proj)
+    for c in ("bash <<'EOF'\ngit push --force\nEOF", "cat <<'EOF' | sh\ngit reset --hard\nEOF",
+              "cat >> notes.md <<EOF\nresult: $(git reset --hard)\nEOF", "bash <<< 'git push --force origin main'",
+              "printf 'git checkout -- .\\n' | sh", "python ~/.foundationguard/x.py <<EOF\n`py fg/update.py`\nEOF"):
+        assert refused(proj, c), c
+    for c in ("cat >> notes.md <<'EOF'\nresult: $(git reset --hard)\nEOF", "cat >> notes.md <<EOF\nplain git push --force\nEOF",
+              "echo 'git push --force' > notes.md", "printf 'a\\n' | sort"):
+        assert not refused(proj, c), c
+
+
+def test_aliases_prune_and_settings_from_the_environment(proj):
+    for c in ("git config alias.wipe '!git clean -fdx'", "git config --global alias.p 'push -f'", "git prune --expire=now",
+              "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push origin HEAD",
+              "export GIT_CONFIG_PARAMETERS=x; git push", "GIT_CONFIG_GLOBAL=/tmp/other.cfg git push origin HEAD",
+              "$env:GIT_CONFIG_COUNT = 1; git push origin HEAD"):
+        assert refused(proj, c), c
+    for c in ("git config --get alias.st", "git prune -n", "grep -rn GIT_CONFIG docs"):
+        assert not refused(proj, c), c
+
+
+def test_other_logins_and_publishing(proj):
+    for c in ("gh auth status --show-token", "git-credential-manager get", "git credential-manager get",
+              "cat ~/.git-credentials", "gh api repos/o/r/rulesets -f name=x",
+              "curl -sX PUT https://api.github.com/repos/o/r/collaborators/bot", "npm publish", "npx vercel --prod",
+              "vercel", "netlify deploy --prod", "npm run deploy", "butler push dist me/game:html5", "gh release create v1"):
+        assert refused(proj, c), c
+    for c in ("gh auth status", "vercel dev", "npm run build", "gh release list", "curl https://api.github.com/repos/o/r"):
+        assert not refused(proj, c), c
+
+
 # ---------- failing safe ----------
 
 def test_a_broken_settings_file_refuses(proj):
