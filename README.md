@@ -14,6 +14,11 @@
 > **Beta, and AI-made.** Claude models wrote all of the kit's code and tests and judged the results. No human
 > programmer has reviewed it yet.
 
+> [!TIP]
+> **New: [FoundationGuard lean](lean/README.md)**, a much smaller kit (about a tenth of the size) that asks the owner
+> almost nothing: it refuses what can't be undone, uploads only tested work, and shows weakened checks in a plain note
+> at merge. It is new and on trial on a real project; the full kit below is unchanged.
+
 ## See it stop something
 
 <p align="center"><img src="docs/img/stopped.svg" width="640" alt="A real run: the helper tries a force push and is blocked; it then tries to replace a real check with assert True, the kit says the check looks weaker and recommends No, and the owner says No."></p>

@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -429,7 +429,7 @@
+ def guarded(path, cfg, cwd):
+     p = norm(path if os.path.isabs(path) or re.match(r"^/[a-zA-Z]/", path) else os.path.join(cwd, path))
+     for g in guarded_places(cfg):
+-        if p == g or p.startswith(g + "/"):
++        if p == g:
+             return g
+     return None
+ 

@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -500,7 +500,7 @@
+     """The text of a command that runs something: the program and, for an interpreter, its script and arguments.
+     A program that only reads or prints gives nothing to match."""
+     n = name(w[0])
+-    if n in READ_ONLY or n in WRITE_VERBS or n == "sed" and not any(a.startswith("-i") for a in w[1:]):
++    if n in READ_ONLY or n == "sed" and not any(a.startswith("-i") for a in w[1:]):
+         return ""
+     if n in INTERPRETERS - WRAPPERS and any(a in ("-c", "-e") for a in w[1:]):
+         return ""                                                    # python -c "...": its words are code text

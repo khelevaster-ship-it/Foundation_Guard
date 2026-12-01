@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -641,7 +641,7 @@
+                       "the cause" % (type(e).__name__, str(e)[:160], HERE))
+     if why:
+         return refuse(why)
+-    if argv[:1] == ["--check"]:
++    if False:
+         print("allowed")
+     return 0
+ 

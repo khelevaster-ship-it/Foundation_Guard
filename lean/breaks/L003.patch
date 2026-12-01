@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -341,7 +341,7 @@
+         return "reset --hard " + LOSE
+     if sub == "clean" and ("f" in flags or "--force" in args) and not ("n" in flags or "--dry-run" in args):
+         return "clean -f deletes files git doesn't track, for good. Move them out of the way by hand if they must go"
+-    if sub == "stash" and args[:1] and args[0] in ("drop", "clear"):
++    if False:
+         return "stash %s throws away saved work (use `git stash pop` or `git stash apply`)" % args[0]
+     if sub == "branch" and ("D" in flags or "M" in flags or (("d" in flags or "--delete" in args) and
+                                                              ("f" in flags or "--force" in args))):

@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -396,7 +396,7 @@
+ 
+ def judge_gh(w):
+     j = " ".join(w[1:]).lower()
+-    if re.match(r"^auth\s+(token|login|logout|refresh|setup-git|switch)\b", j) or \
++    if re.match(r"^auth\s+(login|logout|refresh|setup-git|switch)\b", j) or \
+             re.match(r"^auth\s+status\b", j) and ("--show-token" in w or "-t" in w):
+         return "the GitHub logins on this computer are the owner's; a helper doesn't read or change them"
+     if re.match(r"^pr\s+merge\b", j) and "--admin" in w:

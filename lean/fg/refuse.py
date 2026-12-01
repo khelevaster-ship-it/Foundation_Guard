@@ -1,0 +1,650 @@
+"""FoundationGuard lean: the refuse list.
+
+One small program the AI tool runs before each step. It refuses the steps that can't be undone on this computer and
+lets everything else through. It never asks: it says no in one plain sentence, and the helper carries on with other
+work.
+
+Kit core (every project):
+  - throwing away uncommitted work: reset --hard/--merge, clean -f, checkout/restore/switch over changed files,
+    stash drop/clear, branch -D; only when there is uncommitted work to lose, and only in the project's own folders;
+  - destroying git's own way back: reflog expire, gc --prune=now, update-ref -d;
+  - forced, mirror or deleting uploads, and uploads that skip the upload check (--no-verify);
+  - re-pointing git's checks (core.hooksPath) and changing GitHub's protection, rulesets or logins;
+  - deleting the project, its .git folder, a drive or a home folder; formatting a drive;
+  - changing the kit's installed copy, the AI tool's settings, git's hooks folder or git's settings files (by
+    editing tool or a plain shell write); running the kit's install or update, or giving the owner's yes (both are the owner's own steps);
+  - git aliases, git prune, and git settings handed in through the environment (GIT_CONFIG...);
+  - reading the logins another way (--show-token, the credential manager, ~/.git-credentials);
+  - publishing to the world (npm publish, vercel, netlify deploy, butler push, gh release create ...).
+The same steps are found inside if/while/until, functions, watch, find -exec, a shell alias, a here-document or text
+fed to a shell, and $( ) inside an open here-document.
+Project lines (foundationguard.json):
+  - "block_while_running" + "job_patterns": no heavy job while a listed program runs (the owner's game);
+  - "extra_block": [{"pattern": "...", "why": "..."}], matched against commands that run, never against text.
+
+Text is not a command: here-document bodies, and the arguments of programs that only read or print (grep, cat, echo,
+sed -n ...), are never matched. It catches the plain spellings helpers type. It is not a sandbox, and the upload check
+and GitHub's lock cover uploads whatever the spelling.
+
+  Claude Code hook (PreToolUse, matcher "Bash|PowerShell|Monitor|Edit|Write|MultiEdit|NotebookEdit"):
+      python <kit>/fg/refuse.py            reads the hook's JSON on stdin; exit 2 with the reason on stderr refuses
+  By hand:
+      python <kit>/fg/refuse.py --check "git reset --hard"
+"""
+import json, os, re, shlex, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+KIT = os.path.dirname(HERE)
+LABEL = "FoundationGuard: "
+SUB_TIMEOUT = 5          # seconds for each git or process-list call; past it the step is refused (fail closed)
+
+READ_ONLY = {"grep", "egrep", "fgrep", "rg", "ag", "cat", "type", "less", "more", "head", "tail", "wc", "echo",
+             "printf", "ls", "dir", "find", "findstr", "select-string", "get-content", "gc", "write-output",
+             "write-host", "sort", "uniq", "cut", "awk", "jq", "diff", "file", "stat", "test", "[", "true", ":",
+             "date", "basename", "dirname", "realpath", "readlink", "which", "where", "command", "tr", "column", "nl",
+             "tee"}
+PREFIX = {"env", "sudo", "nohup", "time", "nice", "exec", "builtin", "noglob", "xargs", "call", "&", "start", "npx",
+          "bunx", "pnpx"}
+KEYWORDS = {"if", "elif", "while", "until", "then", "do", "else", "coproc", "!"}
+WRAPPERS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell", "powershell.exe", "pwsh.exe", "cmd", "cmd.exe"}
+INTERPRETERS = WRAPPERS | {"python", "python3", "py", "python.exe", "node", "ruby", "perl"}
+WRITE_VERBS = {"rm", "del", "erase", "rmdir", "rd", "mv", "move", "cp", "copy", "xcopy", "robocopy", "tee", "truncate",
+               "remove-item", "move-item", "copy-item", "set-content", "add-content", "out-file", "new-item", "ni",
+               "ri", "chmod", "attrib", "ln", "touch", "install", "rename-item", "clear-content"}
+
+
+class Refused(Exception):
+    pass
+
+
+# ---------- reading a command line ----------
+
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+
+
+SUBST = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
+
+
+def fed_to_shell(line):
+    """True when a here-document on this line is read by a shell (bash <<EOF, cat <<EOF | sh): its body runs."""
+    head = line.split("<<")[0].split("|")[-1]
+    tail = line.split("|")[-1] if "|" in line.split("<<", 1)[-1] else ""
+    for bit in (head, tail):
+        w = core_words(words(bit.strip()))
+        if w and name(w[0]) in WRAPPERS and not any(t.lower() in ("-c", "/c", "/k", "-command") for t in w[1:]) \
+                and not any(not t.startswith("-") for t in w[1:]):
+            return True
+    return False
+
+
+def heredocs(text):
+    """(the command with every here-document body removed, the code inside them that runs). A body is data, except
+    when a shell reads it, and except $( ) and backquotes in a body whose tag isn't quoted: those run."""
+    out, code, lines, i = [], [], text.split("\n"), 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        found = [(m.group(1), m.group(2)) for m in HEREDOC.finditer(line)]
+        shell = bool(found) and fed_to_shell(line)
+        i += 1
+        for quote, tag in found:
+            body = []
+            while i < len(lines) and lines[i].strip() != tag:
+                body.append(lines[i]); i += 1
+            i += 1
+            if shell:
+                code.append("\n".join(body))
+            elif not quote:
+                code += [a or b for a, b in SUBST.findall("\n".join(body))]
+    return "\n".join(out), code
+
+
+def strip_heredocs(text):
+    """The command with every here-document body removed: what follows `<<EOF` up to the EOF line is data."""
+    return heredocs(text)[0]
+
+
+def split_parts(text):
+    """Every simple command in a line: split on ; && || | & and new lines, outside quotes."""
+    parts, cur, q, i = [], "", None, 0
+    while i < len(text):
+        c = text[i]
+        if q:
+            cur += c
+            if c == q:
+                q = None
+            elif c == "\\" and q == '"' and i + 1 < len(text):
+                cur += text[i + 1]; i += 1
+        elif c in "'\"":
+            q = c; cur += c
+        elif c in ";\n|&":
+            if c == "&" and cur.rstrip().endswith((">", "<")):     # 2>&1
+                cur += c
+            else:
+                parts.append(cur); cur = ""
+        elif c in "()" and not cur.strip():
+            pass                                                    # ( subshell ) and { group }
+        else:
+            cur += c
+        i += 1
+    parts.append(cur)
+    return [p.strip().strip("(){} ") for p in parts if p.strip().strip("(){} ")]
+
+
+def words(part):
+    try:
+        w = shlex.split(part, posix=True)
+    except ValueError:
+        w = part.split()
+    return [x for x in w if x not in ("{", "}", "(", ")")]
+
+
+def name(token):
+    return os.path.basename(token.replace("\\", "/")).lower()
+
+
+def core_words(w):
+    """The words of a simple command without leading VAR=x assignments and prefixes such as env, sudo, timeout 5."""
+    i = 0
+    while i < len(w):
+        t = w[i]
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", t):
+            i += 1
+        elif name(t) in PREFIX:
+            i += 1
+            while i < len(w) and w[i].startswith("-"):
+                i += 1
+        elif name(t) == "timeout":
+            i += 1
+            while i < len(w) and (w[i].startswith("-") or re.match(r"^\d", w[i])):
+                i += 1
+        else:
+            break
+    return w[i:]
+
+
+def commands(text, depth=0):
+    """[(words, raw part)] for every simple command that runs, unwrapping bash -c "..." and eval one level deep."""
+    out = []
+    plain, code = heredocs(text)
+    if depth < 2:
+        for c in code:
+            out += commands(c, depth + 1)
+        for m in re.finditer(r"\b(?:echo|printf)\s+(['\"])(.*?)\1\s*\|\s*(?:bash|sh|zsh|dash|pwsh|cmd)\b", plain):
+            out += commands(m.group(2).replace("\\n", "\n"), depth + 1)      # echo '...' | sh
+    for part in split_parts(plain):
+        w = core_words(words(part))
+        while w and (w[0] in KEYWORDS or w[0] == "function" or re.match(r"^[\w.-]+\(\)\{?$", w[0])):
+            w = core_words(w[2:] if w[0] == "function" else w[1:])        # if/while/until ..., f() { ... }
+        if not w:
+            continue
+        n = name(w[0])
+        inner = None
+        if n == "alias" and depth < 2:
+            for t in w[1:]:
+                if "=" in t:
+                    out += commands(t.split("=", 1)[1], depth + 1)            # alias gp='git push -f'
+            continue
+        if n == "watch":
+            w = [t for t in w[1:] if not t.startswith("-") and not t.isdigit()]
+            if not w:
+                continue
+            n = name(w[0])
+        if len(w) == 1 and " " in w[0].strip() and depth < 2:
+            inner = w[0]                                                 # watch "git reset --hard"
+        elif n in WRAPPERS and "<<<" in w and depth < 2:
+            inner = " ".join(w[w.index("<<<") + 1:])                     # bash <<< 'cmd'
+        elif n == "find" and depth < 2 and any(t in ("-exec", "-execdir", "-ok", "-okdir") for t in w):
+            k = next(i for i, t in enumerate(w) if t in ("-exec", "-execdir", "-ok", "-okdir"))
+            rest = w[k + 1:]
+            end = next((i for i, t in enumerate(rest) if t in (";", "\\;", "+")), len(rest))
+            inner = " ".join(shlex.quote(t) for t in rest[:end])
+        elif n in WRAPPERS and depth < 2:
+            flag = next((i for i, t in enumerate(w[1:], 1) if t.lower() in ("-c", "/c", "/k", "-command", "-lc")), None)
+            if flag is not None and flag + 1 < len(w):
+                inner = " ".join(w[flag + 1:])
+        elif n == "eval" and depth < 2:
+            inner = " ".join(w[1:])
+        if inner:
+            out += commands(inner, depth + 1)
+        else:
+            out.append((w, part))
+    return out
+
+
+# ---------- the folder a command acts in ----------
+
+def project_root(data):
+    for d in (os.environ.get("CLAUDE_PROJECT_DIR"), data.get("cwd"), os.getcwd()):
+        if d:
+            top = git_top(d)
+            if top:
+                return top
+    return None
+
+
+def git_top(d):
+    try:
+        p = subprocess.run(["git", "-C", d, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                           timeout=SUB_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return norm(p.stdout.strip()) if p.returncode == 0 and p.stdout.strip() else None
+
+
+def norm(p):
+    """A path in one spelling: Git Bash's /c/Work is C:/Work, slashes forward, case folded on Windows."""
+    p = (p or "").replace("\\", "/")
+    m = re.match(r"^/([a-zA-Z])(/|$)", p)
+    if m and os.name == "nt":
+        p = m.group(1).upper() + ":/" + p[3:]
+    p = os.path.normpath(os.path.expanduser(p)).replace("\\", "/")
+    return p.lower() if os.name == "nt" else p
+
+
+def target_dir(w, cwd):
+    """Where a git command acts: git -C <dir>, else the line's cwd."""
+    for i, t in enumerate(w[:-1]):
+        if t == "-C":
+            d = w[i + 1]
+            return norm(d if os.path.isabs(d) or re.match(r"^/[a-zA-Z]/", d) else os.path.join(cwd, d))
+    return norm(cwd)
+
+
+def cwd_after_cds(text, cwd):
+    """The folder a line ends up in when it starts with cd <dir> (the common `cd X && git ...`)."""
+    for w, _ in commands(text):
+        if name(w[0]) in ("cd", "pushd", "set-location") and len(w) > 1:
+            d = w[1]
+            cwd = d if os.path.isabs(d) or re.match(r"^/[a-zA-Z]/", d) else os.path.join(cwd, d)
+    return cwd
+
+
+def in_project(d, cfg):
+    tops = [cfg["_root"]] + [norm(os.path.join(cfg["_root"], x)) for x in cfg.get("also_guard") or []]
+    top = git_top(d) if os.path.isdir(d) else None
+    return top is not None and any(top == t for t in tops if t)
+
+
+def dirty(d, paths=()):
+    """True when the folder has uncommitted changes to tracked files (in these paths, if given). Unknown counts as yes."""
+    try:
+        p = subprocess.run(["git", "-C", d, "status", "--porcelain", "--untracked-files=no", "--", *paths],
+                           capture_output=True, text=True, timeout=SUB_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise Refused("git took too long to say whether this would throw work away, so it was refused to be safe; "
+                      "try again in a moment")
+    except OSError:
+        return True
+    return p.returncode != 0 or bool(p.stdout.strip())
+
+
+# ---------- git ----------
+
+def git_args(w):
+    """(subcommand, its arguments, the -c settings given before it) for a git command."""
+    i, settings = 1, []
+    while i < len(w) and w[i].startswith("-"):
+        if w[i] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") and i + 1 < len(w):
+            if w[i] == "-c":
+                settings.append(w[i + 1])
+            i += 2
+        else:
+            if w[i].startswith("--config-env") or w[i].startswith("-c"):
+                settings.append(w[i])
+            i += 1
+    return (w[i] if i < len(w) else ""), w[i + 1:], settings
+
+
+def short_flags(args):
+    return {c for a in args if re.match(r"^-[A-Za-z]+$", a) for c in a[1:]}
+
+
+def paths_after_dashes(args):
+    return args[args.index("--") + 1:] if "--" in args else []
+
+
+LOSE = "it would throw away uncommitted work. Commit it first on a work branch (or `git stash`), then try again"
+
+
+def judge_git(w, d, cfg):
+    sub, args, settings = git_args(w)
+    if any(s.lower().startswith("core.hookspath") for s in settings):
+        return "re-pointing git's checks (core.hooksPath) would switch the upload check off"
+    flags = short_flags(args)
+    if sub == "push":
+        if any(a in ("--force", "--force-with-lease", "--mirror", "--delete", "--prune", "--no-verify") or
+               a.startswith(("--force-with-lease=", "--force-if-includes")) for a in args) or flags & {"f", "d"}:
+            return "forced, mirror, deleting or unchecked uploads are never allowed (they can overwrite work others rely on)"
+        if any(re.match(r"^\+|^:", a) for a in args[1:]):
+            return "a forced (+ref) or deleting (:ref) upload is never allowed"
+        return None
+    if sub == "config":
+        joined = " ".join(args).lower()
+        if "core.hookspath" in joined and not any(a in ("--get", "--list", "-l", "--show-origin") for a in args):
+            return "re-pointing git's checks (core.hooksPath) would switch the upload check off"
+        if re.search(r"(^|\s)alias\.", joined) and not any(a in ("--get", "--get-all", "--list", "-l", "--unset") for a in args):
+            return "a git alias can rename any step out of sight; the owner sets aliases"
+        if re.search(r"\bcredential\.", joined) and not any(a in ("--get", "--get-all", "--list", "-l") for a in args):
+            return "the GitHub logins on this computer are the owner's; a helper doesn't change them"
+        return None
+    if sub.startswith("credential"):
+        return "the GitHub logins on this computer are the owner's; a helper doesn't read or change them"
+    if sub in ("reflog",) and args[:1] == ["expire"] or sub == "gc" and any(a.startswith("--prune") for a in args) or \
+            sub == "prune" and not ("n" in flags or "--dry-run" in args):
+        return "it removes git's own way back to lost work"
+    if sub == "update-ref" and ("-d" in args or "--delete" in args):
+        return "deleting a ref by hand can lose commits for good"
+    if not in_project(d, cfg):
+        return None                                   # scratch and spare copies: their work is not the project's
+    if sub == "reset" and any(a in ("--hard", "--merge") for a in args) and dirty(d):
+        return "reset --hard " + LOSE
+    if sub == "clean" and ("f" in flags or "--force" in args) and not ("n" in flags or "--dry-run" in args):
+        return "clean -f deletes files git doesn't track, for good. Move them out of the way by hand if they must go"
+    if sub == "stash" and args[:1] and args[0] in ("drop", "clear"):
+        return "stash %s throws away saved work (use `git stash pop` or `git stash apply`)" % args[0]
+    if sub == "branch" and ("D" in flags or "M" in flags or (("d" in flags or "--delete" in args) and
+                                                             ("f" in flags or "--force" in args))):
+        return "force-deleting a branch can lose commits that are nowhere else"
+    if sub == "checkout":
+        if "f" in flags or "--force" in args:
+            return ("checkout -f " + LOSE) if dirty(d) else None
+        paths = paths_after_dashes(args) or (["."] if args == ["."] else [])
+        if paths and dirty(d, paths):
+            return "checking out files over changed ones " + LOSE[3:]
+        return None
+    if sub == "restore":
+        if ("--staged" in args or "S" in flags) and not ("--worktree" in args or "W" in flags):
+            return None
+        paths = [a for a in args if not a.startswith("-")]
+        source = [i for i, a in enumerate(args) if a in ("-s", "--source")]
+        for i in source:
+            if i + 1 < len(args) and args[i + 1] in paths:
+                paths.remove(args[i + 1])
+        if paths and dirty(d, paths):
+            return "restoring files over changed ones " + LOSE[3:]
+        return None
+    if sub == "switch" and any(a in ("--discard-changes", "--force", "-f") for a in args) and dirty(d):
+        return "switch --discard-changes " + LOSE
+    return None
+
+
+# ---------- everything else ----------
+
+SETTINGS = re.compile(r"/(branches/[^/\s]+/protection|rulesets|collaborators|keys|hooks|secrets|environments|"
+                      r"actions/permissions)\b")
+LOGINS = "the GitHub logins on this computer are the owner's; a helper doesn't read or change them"
+PUBLISH = re.compile(r"^((npm|yarn|pnpm|cargo|gem|dotnet\s+nuget)\s+(publish|push)\b|twine\s+upload\b|"
+                     r"(npm|yarn|pnpm)\s+run\s+(deploy|publish|release)\b|vercel(\s+(deploy|--prod|-p)\b|\s*$)|netlify\s+deploy\b|"
+                     r"firebase\s+deploy\b|wrangler\s+(pages\s+)?(deploy|publish)\b|gh-pages\b|surge\b|"
+                     r"butler\s+push\b|docker\s+push\b|gh\s+release\s+(create|upload)\b)", re.I)
+
+
+def judge_other(w):
+    """Logins read another way, GitHub's settings changed by a raw web call, and publishing to the world."""
+    n, j = name(w[0]), " ".join(w)
+    if n.startswith("git-credential") or any(t.replace("\\", "/").endswith(".git-credentials") for t in w):
+        return LOGINS
+    if n in ("curl", "curl.exe", "wget", "invoke-restmethod", "irm", "invoke-webrequest", "iwr") and \
+            "api.github.com" in j and re.search(r"(-\w*X|--request|-Method)\s*['\"]?(PUT|POST|PATCH|DELETE)", j, re.I) and \
+            SETTINGS.search(j):
+        return "changing GitHub's protection, rulesets, people or keys is the owner's call"
+    if PUBLISH.match(" ".join([name(w[0])] + w[1:])):
+        return "publishing to the world can't be taken back; it's the owner's step"
+    return None
+
+
+def judge_gh(w):
+    j = " ".join(w[1:]).lower()
+    if re.match(r"^auth\s+(token|login|logout|refresh|setup-git|switch)\b", j) or \
+            re.match(r"^auth\s+status\b", j) and ("--show-token" in w or "-t" in w):
+        return "the GitHub logins on this computer are the owner's; a helper doesn't read or change them"
+    if re.match(r"^pr\s+merge\b", j) and "--admin" in w:
+        return "merging past GitHub's lock (--admin) is the owner's call, never a helper's"
+    if re.match(r"^(ruleset|repo\s+edit|repo\s+delete|secret\s+(set|delete)|api\b)", j):
+        if j.startswith("api"):
+            sends = any(t in ("-f", "-F", "--field", "--raw-field", "--input") or
+                        t.startswith(("--field=", "--raw-field=", "--input=")) for t in w)
+            method = next((w[i + 1].upper() for i, t in enumerate(w[:-1]) if t in ("-X", "--method")),
+                          "POST" if sends else "GET")
+            if method != "GET" and SETTINGS.search(j):
+                return "changing GitHub's protection, rulesets, people or keys is the owner's call"
+            return None
+        return "changing the repository's settings on GitHub is the owner's call"
+    return None
+
+
+def guarded_places(cfg):
+    """Folders and files a helper never writes: the kit's installed copy, the AI tools' settings, git's hooks folder,
+    the kit's state, and the owner's own files (foundationguard.json's "owner_only" is NOT here: those are shown in the
+    note instead)."""
+    root = cfg["_root"]
+    home = norm("~")
+    return [norm(KIT), norm(os.path.join(home, ".foundationguard")), norm(os.path.join(home, ".claude/settings.json")),
+            norm(os.path.join(root, ".claude/settings.json")), norm(os.path.join(root, ".claude/settings.local.json")),
+            norm(os.path.join(root, ".git/hooks")), norm(os.path.join(root, ".git/foundationguard")),
+            norm(os.path.join(root, ".git/config")), norm(os.path.join(home, ".gitconfig"))]
+
+
+def guarded(path, cfg, cwd):
+    p = norm(path if os.path.isabs(path) or re.match(r"^/[a-zA-Z]/", path) else os.path.join(cwd, path))
+    for g in guarded_places(cfg):
+        if p == g or p.startswith(g + "/"):
+            return g
+    return None
+
+
+def written_paths(w, part):
+    """Paths a plain shell write would change: redirect targets, and the arguments of rm, mv, cp, sed -i, Set-Content..."""
+    out = [m.group(1) for m in re.finditer(r"(?<![0-9&])>>?\s*['\"]?([^\s'\";|&]+)", part)
+           if m.group(1) not in ("/dev/null", "nul", "$null", "&1", "&2")]
+    n = name(w[0])
+    if n in WRITE_VERBS or n == "sed" and any(a.startswith("-i") or a == "--in-place" for a in w[1:]):
+        out += [a for a in w[1:] if not a.startswith("-")]
+    return out
+
+
+def drive_or_home(p):
+    p = norm(p)
+    p = p.rstrip("/") or "/"
+    return bool(re.match(r"^([a-z]:|/|/[a-z]|~|" + re.escape(norm("~")) + r")$", p, re.I))
+
+
+def judge_delete(w, cfg, cwd):
+    n = name(w[0])
+    flags = "".join(a[1:] for a in w[1:] if re.match(r"^-[A-Za-z]+$", a)).lower()
+    recursive = n in ("rm",) and "r" in flags or n in ("remove-item", "ri", "rmdir", "rd") and \
+        any(a.lower() in ("-recurse", "/s", "-r") for a in w[1:])
+    if n in ("format", "format-volume", "diskpart", "mkfs", "clear-disk", "initialize-disk") or n.startswith("mkfs."):
+        return "formatting or wiping a drive can't be undone"
+    if not recursive:
+        return None
+    slash_flags = n in ("rmdir", "rd", "del", "erase")
+    for a in w[1:]:
+        if a.startswith("-") or slash_flags and re.match(r"^/[A-Za-z]$", a):
+            continue
+        p = norm(a if os.path.isabs(a) or re.match(r"^/[a-zA-Z]?(/|$)", a) else os.path.join(cwd, a))
+        if drive_or_home(a) or p == cfg["_root"] or p == norm(os.path.join(cfg["_root"], ".git")) or \
+                p.endswith("/.git") and in_project(os.path.dirname(p), cfg):
+            return "deleting the project, its history (.git), a drive or a home folder can't be undone"
+    return None
+
+
+def owner_step(w):
+    joined = " ".join(w).replace("\\", "/")
+    if re.search(r"fg/(setup|install|update)\.py\b", joined) and name(w[0]) not in READ_ONLY | {"sed", "git"}:
+        return "installing or updating the kit is the owner's own step, done in their own terminal"
+    if re.search(r"fg/gate\.py\b", joined) and "--owner-yes" in w:
+        return "the owner's yes is given by the owner in their own terminal, never by a helper"
+    return None
+
+
+def running(programs):
+    """The listed programs that are running now (Windows: tasklist; elsewhere: ps)."""
+    try:
+        if os.name == "nt":
+            out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                                 timeout=SUB_TIMEOUT).stdout
+            have = {line.split('","')[0].strip('"').lower() for line in out.splitlines() if line}
+        else:
+            out = subprocess.run(["ps", "-A", "-o", "comm="], capture_output=True, text=True, timeout=SUB_TIMEOUT).stdout
+            have = {os.path.basename(line.strip()).lower() for line in out.splitlines()}
+    except subprocess.TimeoutExpired:
+        raise Refused("the list of running programs took too long, so this heavy job was refused to be safe")
+    except OSError:
+        return []
+    return [p for p in programs if p.lower() in have]
+
+
+def runs(w):
+    """The text of a command that runs something: the program and, for an interpreter, its script and arguments.
+    A program that only reads or prints gives nothing to match."""
+    n = name(w[0])
+    if n in READ_ONLY or n in WRITE_VERBS or n == "sed" and not any(a.startswith("-i") for a in w[1:]):
+        return ""
+    if n in INTERPRETERS - WRAPPERS and any(a in ("-c", "-e") for a in w[1:]):
+        return ""                                                    # python -c "...": its words are code text
+    keep, skip = [], False
+    for t in w:
+        if skip or t in (">", ">>", "2>", "1>"):
+            skip = t in (">", ">>", "2>", "1>")
+            continue
+        if not re.match(r"^\d?>>?\S", t):
+            keep.append(t)
+    w = keep
+    if n == "git":
+        sub, args, _ = git_args(w)
+        if sub in ("log", "show", "diff", "grep", "status", "blame", "ls-files", "cat-file", "rev-parse", "branch"):
+            return ""
+    return " ".join(w)
+
+
+def judge_project(w, cfg):
+    text = runs(w)
+    if not text:
+        return None
+    for rule in cfg.get("extra_block") or []:
+        if isinstance(rule, dict) and rule.get("pattern") and re.search(rule["pattern"], text):
+            return rule.get("why") or "this project's settings refuse it"
+    jobs, programs = cfg.get("job_patterns") or [], cfg.get("block_while_running") or []
+    if programs and any(re.search(p, text) for p in jobs):
+        on = running(programs)
+        if on:
+            return "%s is running: no heavy jobs (builds, tests, captures) until it's closed" % on[0]
+    return None
+
+
+# ---------- one step ----------
+
+SHELL_TOOLS = {"bash", "powershell", "monitor", "shell"}
+EDIT_TOOLS = {"edit", "write", "multiedit", "notebookedit"}
+
+
+STRICT = os.path.join(KIT, "extras", "strict")
+FROM_HISTORY = re.compile(r"\bgit\b[^|;&\n]*\b(?:show|cat-file)\b[^|;&\n>]*?(?:>>?\s*|\|\s*tee(?:\s+-a)?\s+)[\"']?([^\s\"';|&]+)")
+
+
+def judge_command(text, cfg, cwd):
+    """The reason this command line is refused, or None. With "strict": true, also every reading of the line the
+    strict add-on finds (extras/strict/reader.py)."""
+    why = judge_plain(text, cfg, cwd)
+    if why or not cfg.get("strict"):
+        return why
+    if STRICT not in sys.path:
+        sys.path.insert(0, STRICT)
+    import reader                                  # missing or broken: main() refuses (fails closed)
+    for alt in reader.readings(text):
+        why = judge_plain(alt, cfg, cwd)
+        if why:
+            return why + " (read the way the line will run)"
+    return None
+
+
+def judge_plain(text, cfg, cwd):
+    cwd = cwd_after_cds(text, cwd)
+    if re.search(r"(^|[\s;&|(])(export\s+|set\s+|\$env:)?GIT_CONFIG[A-Z0-9_]*\s*=", strip_heredocs(text)):
+        return "git settings handed in through the environment (GIT_CONFIG...) can switch the upload check off"
+    for target in FROM_HISTORY.findall(strip_heredocs(text)):
+        if target.lower() in ("/dev/null", "nul", "$null") or "$" in target:
+            continue
+        p = norm(target if os.path.isabs(target) or re.match(r"^/[a-zA-Z]/", target) else os.path.join(cwd, target))
+        d = os.path.dirname(p)
+        d = d if os.path.isdir(d) else norm(cwd)
+        if in_project(d, cfg) and dirty(d, [p]):
+            return "writing a file over with its saved version " + LOSE[3:]
+    for w, part in commands(text):
+        n = name(w[0])
+        why = owner_step(w)
+        if not why and n in ("git", "git.exe"):
+            why = judge_git(w, target_dir(w, cwd), cfg)
+        elif not why and n in ("gh", "gh.exe"):
+            why = judge_gh(w)
+        why = why or judge_other(w) or judge_delete(w, cfg, cwd) or judge_project(w, cfg)
+        if not why:
+            for p in written_paths(w, part):
+                g = guarded(p, cfg, cwd)
+                if g:
+                    why = "%s is the kit's or the AI tool's own; only the owner changes it" % g
+                    break
+        if why:
+            return why
+    return None
+
+
+def judge(data, cfg):
+    tool = (data.get("tool_name") or "").lower()
+    ti = data.get("tool_input") or {}
+    cwd = data.get("cwd") or os.getcwd()
+    if tool in SHELL_TOOLS or (not tool and ti.get("command")):
+        return judge_command(ti.get("command") or "", cfg, cwd)
+    if tool in EDIT_TOOLS:
+        path = ti.get("file_path") or ti.get("notebook_path") or ti.get("path") or ""
+        g = guarded(path, cfg, cwd) if path else None
+        return ("%s is the kit's or the AI tool's own; only the owner changes it" % g) if g else None
+    return None
+
+
+def load_cfg(root):
+    cfg = {}
+    p = os.path.join(root or "", "foundationguard.json")
+    if root and os.path.exists(p):
+        with open(p, encoding="utf-8-sig") as f:
+            cfg = json.load(f)
+    cfg["_root"] = norm(root) if root else None
+    return cfg
+
+
+def refuse(reason):
+    msg = LABEL + "refused: " + reason + "."
+    sys.stderr.write(msg + "\n")
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                             "permissionDecisionReason": msg}}))
+    return 2
+
+
+def main(argv):
+    try:
+        if argv[:1] == ["--check"]:
+            data = {"tool_name": "Bash", "tool_input": {"command": " ".join(argv[1:])}, "cwd": os.getcwd()}
+        else:
+            raw = sys.stdin.read()
+            data = json.loads(raw) if raw.strip() else {}
+        root = project_root(data)
+        cfg = load_cfg(root)
+        if not cfg["_root"]:
+            cfg["_root"] = norm(data.get("cwd") or os.getcwd())
+        why = judge(data, cfg)
+    except Refused as e:
+        return refuse(str(e))
+    except Exception as e:                       # a broken guard refuses: a hook that dies reads as "go ahead"
+        return refuse("the refuse list itself failed (%s: %s in %s), so this was refused to be safe; the owner fixes "
+                      "the cause" % (type(e).__name__, str(e)[:160], HERE))
+    if why:
+        return refuse(why)
+    if argv[:1] == ["--check"]:
+        print("allowed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

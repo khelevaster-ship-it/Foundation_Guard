@@ -1,0 +1,11 @@
+--- a/extras/strict/reader.py
++++ b/extras/strict/reader.py
+@@ -129,7 +129,7 @@
+     t = ansi_c(text)
+     if t != text:
+         out.append(t)
+-    t2 = ECHO_SUB.sub(lambda m: (m.group(2) if m.group(2) is not None else m.group(4)) or "", t)
++    t2 = t or ECHO_SUB.sub(lambda m: (m.group(2) if m.group(2) is not None else m.group(4)) or "", t)
+     if t2 != t:
+         out.append(t2)
+     out += [m.group(2) for m in PROC_SUB.finditer(t)]

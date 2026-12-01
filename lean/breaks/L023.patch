@@ -1,0 +1,11 @@
+--- a/fg/gate.py
++++ b/fg/gate.py
+@@ -147,7 +147,7 @@
+     if cfg.get("secret_scan", True):
+         ok, msg = S.check(cfg, rng)
+         report.append(msg)
+-        if not ok:
++        if False:
+             first.append(msg)
+     why = message_problem(cfg, rng)
+     if why:

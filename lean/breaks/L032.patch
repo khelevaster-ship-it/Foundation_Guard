@@ -1,0 +1,11 @@
+--- a/fg/gate.py
++++ b/fg/gate.py
+@@ -189,7 +189,7 @@
+     t0 = time.time()
+     ok, report, n = checks(cfg)
+     last = (report.strip().splitlines() or ["(no report)"])[-1]
+-    P.finished(cfg, rid, P.GATE, ok, "%s; %d s" % (last, time.time() - t0))
++    pass
+     print(report)
+     if n is not None:
+         print("\n" + N.text(n, short=True))

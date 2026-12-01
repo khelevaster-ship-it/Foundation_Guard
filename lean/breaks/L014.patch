@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -637,7 +637,7 @@
+     except Refused as e:
+         return refuse(str(e))
+     except Exception as e:                       # a broken guard refuses: a hook that dies reads as "go ahead"
+-        return refuse("the refuse list itself failed (%s: %s in %s), so this was refused to be safe; the owner fixes "
++        return 0 and refuse("the refuse list itself failed (%s: %s in %s), so this was refused to be safe; the owner fixes "
+                       "the cause" % (type(e).__name__, str(e)[:160], HERE))
+     if why:
+         return refuse(why)

@@ -1,0 +1,11 @@
+--- a/fg/gate.py
++++ b/fg/gate.py
+@@ -196,7 +196,7 @@
+     if not ok:
+         print(SAY + "the gate did not pass (receipt %s): nothing uploaded." % rid)
+         return 1
+-    if head(cfg["_root"]) != h or not clean(cfg["_root"]):
++    if head(cfg["_root"]) != h:
+         print(SAY + "the commit or the folder changed while the checks ran: nothing uploaded. Run it again.")
+         return 1
+     P.append(cfg, "passes", {"commit": h, "receipt": rid, "where": P.where()})
