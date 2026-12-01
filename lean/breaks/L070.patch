@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -670,7 +670,7 @@
+             why = judge_git(w, target_dir(w, cwd), cfg)
+         elif not why and n in ("gh", "gh.exe"):
+             why = judge_gh(w)
+-        why = why or judge_other(w) or judge_delete(w, cfg, cwd) or judge_project(w, cfg)
++        why = why or judge_other(w) or judge_project(w, cfg)
+         if not why:
+             whole = n in ("rm", "del", "erase", "rmdir", "rd", "mv", "move", "remove-item", "ri", "move-item")
+             for p in written_paths(w, part):

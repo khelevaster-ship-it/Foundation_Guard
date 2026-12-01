@@ -97,3 +97,17 @@ def test_strict_still_lets_ordinary_work_through(proj):
               "python -c \"print('done')\"", "python3 -c \"import subprocess; subprocess.run(['git','status'])\"",
               'f() { git log --oneline -1 "$@"; }; f main', "Start-Process -FilePath python -ArgumentList '-I','run.py'"):
         assert not refused(proj, c), c
+
+
+SPREAD = ["bash -c 'G=git; $G reset --hard'", "eval 'X=reset; git $X --hard'", "echo --hard | xargs git reset",
+          "git${IFS}reset${IFS}--hard", "printf '%s\\n' 'git reset --hard' > ../s.sh && bash ../s.sh",
+          "cat > ../s.sh <<'EOF'\ngit reset --hard\nEOF\nsh ../s.sh",
+          """python3 -c 'import os; os.system("g'"'"'i'"'"'t reset --hard")'"""]
+
+
+def test_wrapped_values_xargs_and_scripts_on_the_line(proj):
+    for c in SPREAD:
+        assert refused(proj, c), c
+        assert not refused(proj, c, strict=False), c     # the core alone reads only plain spellings
+    for c in ("echo a.txt | xargs cat", "printf '%s\\n' 'echo hi' > ../s.sh && bash ../s.sh", "bash -c 'G=git; $G status'"):
+        assert not refused(proj, c), c

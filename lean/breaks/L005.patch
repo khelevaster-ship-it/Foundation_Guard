@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -328,7 +328,7 @@
+@@ -330,7 +330,7 @@
          return HOOKS_OFF
      flags = short_flags(args)
      if sub == "push":

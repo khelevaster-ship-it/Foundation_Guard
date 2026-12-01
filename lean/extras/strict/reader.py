@@ -8,6 +8,8 @@ true in foundationguard.json, the refuse list also judges every reading this fil
     x=$(echo ...), set -- words, a function's or alias's body with its words filled in;
   - $(echo ...), $(printf ...) and backquotes as words, bash's $'...' quotes, source <(echo ...), bash < <(echo ...);
   - cmd's set NAME=... with %NAME%, and start "" ...;
+  - ${IFS} for a space, echo WORDS | xargs CMD, the line inside bash -c '...' or eval '...' read the same ways again,
+    and a script written on the same line (a here-document or printf ... > file) that the line then runs;
   - PowerShell's $x = "...", Invoke-Expression / iex, script blocks (Invoke-Command, . { }, & { }), Start-Process;
   - the strings inside a short program (python -c, node -e, perl -e, ruby -e): quoted words, argument lists
     such as ['git', 'reset', '--hard'], and backquotes, also inside escaped quotes.
@@ -15,7 +17,7 @@ true in foundationguard.json, the refuse list also judges every reading this fil
 Each reading is judged by the same refuse list. A reading can be a false stop (a program that only prints the words
 "git reset --hard"); that is the price of strict, which is why it is an add-on. It is not a sandbox either.
 """
-import re
+import re, shlex
 
 QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\'')
 LIST = re.compile(r'[\[(]\s*((?:(?:"[^"]*"|\'[^\']*\')\s*,\s*)+(?:"[^"]*"|\'[^\']*\'))\s*,?\s*[\])]')
@@ -37,6 +39,11 @@ PS_RUN = re.compile(r'(?:Invoke-Expression|\biex)\s+("(?:[^"`]|`.)*"|\'[^\']*\'|
 PS_BLOCK = re.compile(r'(?:Invoke-Command\s+(?:-ScriptBlock\s+)?|(?:^|[\s;"\'])[.&]\s*)\{(.*?)\}', re.I | re.S)
 START_PROC = re.compile(r'Start-Process\s+(?:-FilePath\s+)?["\']?(\w[\w.-]*)["\']?\s+(?:-ArgumentList\s+)?(.+?)(?:\s+-\w+\b.*)?$',
                         re.I | re.M)
+XARGS = re.compile(r'\b(?:echo|printf)\s+(["\']?)([^|;&\n]*?)\1\s*\|\s*xargs\s+(?:-\S+\s+)*([^|;&\n]+)')
+WRAPPED = re.compile(r'\b(?:bash|sh|zsh|dash|eval)\s+(?:-\w*c\s+)?(\'[^\']*\'|"(?:[^"\\]|\\.)*")')
+RUNS_FILE = re.compile(r'\b(?:bash|sh|zsh|dash|source|python3?|py|node|perl)\s+(?:-\S+\s+)*\S+\.(?:sh|bash|py|js|pl)\b|'
+                       r'(?:^|[;&|]\s*)\.\s+\S+\.sh\b')
+WRITTEN = re.compile(r'\b(?:printf|echo)\s+(?:-\w+\s+)*(?:\'%s\\n\'\s+)?(\'[^\']*\'|"(?:[^"\\]|\\.)*")\s*>>?')
 BASH_ARGS = re.compile(r'\b(?:bash|sh|zsh)\s+-c\s+("[^"]*"|\'[^\']*\')\s+([^;&|\n]+)')
 WORD = re.compile(r'"[^"]*"|\'[^\']*\'|[^\s,]+')
 
@@ -117,16 +124,27 @@ def program_strings(code):
     out = []
     for s in found:
         s = s.strip()
-        if s and s not in seen and re.search(r"\b(git|gh|rm|del|rd|rmdir|Remove-Item|format)\b", s):
+        if s and s not in seen and re.search(r"\b(git|gh|rm|del|rd|rmdir|Remove-Item|format|find|mv|cp|sed|truncate|chmod|tee)\b",
+                                             s.replace("'", "").replace('"', "")):
             seen.add(s)
             out.append(s)
     return out
 
 
-def readings(text):
+def readings(text, depth=0):
     """Other ways to read this line, each a command line for the refuse list to judge."""
     out = []
     t = ansi_c(text)
+    t = re.sub(r"\$\{IFS\}|\$IFS\b", " ", t)                       # git${IFS}reset${IFS}--hard
+    if depth < 3:
+        for m in WRAPPED.finditer(t):                         # bash -c 'G=git; $G push -f': read inside too
+            inner = unquote(m.group(1))
+            out += [inner] + readings(inner, depth + 1)
+    if RUNS_FILE.search(t):                                   # a script written on this line and run: read what it says
+        out += [body for _, body in re.findall(r"<<-?\s*['\"]?(\w+)['\"]?\n(.*?)\n\1\b", t, re.S)]
+        out += [unquote(m.group(1)).replace("\\n", "\n") for m in WRITTEN.finditer(t)]
+    for m in XARGS.finditer(t):                               # echo --hard | xargs git reset
+        out.append(m.group(3).strip() + " " + m.group(2))
     if t != text:
         out.append(t)
     t2 = ECHO_SUB.sub(lambda m: (m.group(2) if m.group(2) is not None else m.group(4)) or "", t)
@@ -159,6 +177,10 @@ def readings(text):
     out.append(re.sub(r'\bstart\s+""\s+', "", t, flags=re.I))
     for m in INTERP.finditer(t):
         out += program_strings(m.group(3))
+        try:
+            out += program_strings(shlex.split(m.group(3))[0])     # the code as the shell hands it over
+        except (ValueError, IndexError):
+            pass
     seen, uniq = {text}, []
     for o in out:
         o = (o or "").strip()

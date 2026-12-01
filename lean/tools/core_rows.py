@@ -17,6 +17,7 @@ PLAN = '"ok go ahead and start plan v2" (owner, 1 Dec 2026): refuse what can\'t 
 
 PARTB = 'Part B of the lean plan (owner: "Yes start b now", 1 Dec 2026): the full kit\'s scripted attempts'
 
+FUZZ = 'Outside review 1\'s generated-variant tester (owner, 1 Dec 2026: "Ok go ahead and build it and test")'
 REVIEW = 'Outside reviews 2 and 3 of the lean core, relayed by the owner 1 Dec 2026 ("3 critiques coming")'
 STRICTW = 'Owner, 1 Dec 2026 ("ok that works"): the odd-spelling stops as an optional strict add-on for weaker models'
 
@@ -50,7 +51,7 @@ ROWS = [
      "    elif recursive:\n        slash_flags", "    elif False:\n        slash_flags"),
     ("L009", "The kit's installed copy, the AI tool's settings and git's hooks folder are the owner's (editing tools "
              "and plain shell writes)", GATE1, "test_kit_and_settings_are_the_owners", "fg/refuse.py",
-     '        if p == g or p.startswith(g + "/"):', "        if p == g:"),
+     '        if p == g or p.startswith(g + "/") or whole and', "        if p == g or whole and"),
     ("L010", "Installing or updating the kit, and the owner's yes, are the owner's own steps",
      "The game's first install of the merged kit, 13 Nov, as F351, F456, F508", "test_install_and_owner_yes_are_owner_steps",
      "fg/refuse.py", r'\S*(setup|install|update)\.py\b", joined)', r'\S*(setup|install)\.py\b", joined)'),
@@ -195,6 +196,18 @@ ROWS = [
      " or bool(OLD_KIT.search(c))", ""),
     ("L044", "Setup --strict turns the strict reader on, and the status line says so", STRICTW,
      "test_setup_turns_the_strict_reader_on", "fg/setup.py", '        set_strict(root, "--strict" in argv)', "        pass"),
+    ("L068", "The kit's copy and the AI tool's settings are guarded when written as ~ or $HOME, and when a folder holding "
+             "them is deleted or moved", FUZZ, "test_guarded_places_spelled_with_home_or_a_folder_above", "fg/refuse.py",
+     '    path = os.path.expanduser(path) if path.startswith("~") else path\n', ""),
+    ("L069", "git rm -f, checkout-index -f and read-tree -u --reset over changed files are refused", FUZZ,
+     "test_plumbing_that_writes_over_changed_files", "fg/refuse.py",
+     '    if sub == "rm" and ("f" in flags', '    if False and sub == "rm" and ("f" in flags'),
+    ("L070", "The variant tester's score never falls: each harm's stopped count and the wrong stops hold their floor",
+     FUZZ, "test_the_variant_score_holds_its_floor", "fg/refuse.py",
+     ' or judge_delete(w, cfg, cwd) or judge_project(w, cfg)', ' or judge_project(w, cfg)'),
+    ("L071", "Strict: ${IFS}, echo ... | xargs, the line inside bash -c or eval, and a script written and run on the same "
+             "line are read", FUZZ, "test_wrapped_values_xargs_and_scripts_on_the_line", "extras/strict/reader.py",
+     "    if RUNS_FILE.search(t):", "    if False:"),
     ("L067", "Setup stops when GitHub's lock on main is off", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
      "fg/setup.py", '    if lock == "off" and', '    if False and'),
     ("L042", "One status line at session start", PLAN + ": one line at session start", "test_status_is_one_line",
@@ -229,7 +242,7 @@ def write():
 
 
 def copy_kit(dst):
-    for part in ("fg", "extras", "tests", "breaks"):
+    for part in ("fg", "extras", "tests", "breaks", "tools"):
         shutil.copytree(os.path.join(LEAN, part), os.path.join(dst, part),
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
 

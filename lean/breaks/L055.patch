@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -604,7 +604,7 @@
+@@ -615,7 +615,7 @@
      """The reason this command line is refused, or None. With "strict": true, also every reading of the line the
      strict add-on finds (extras/strict/reader.py)."""
      why = judge_plain(text, cfg, cwd)

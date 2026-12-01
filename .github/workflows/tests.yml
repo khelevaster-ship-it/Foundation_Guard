@@ -42,6 +42,19 @@ jobs:
       - run: python -m pip install pytest
       - run: git config --global user.email ci@example.invalid && git config --global user.name ci
       - run: python -m pytest -q -p no:cacheprovider tests
+  lean:
+    # 1 Dec: the lean core's own tests had run only on the builder's machine. Linux only: its variant tester runs bash.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest
+      - run: git config --global user.email ci@example.invalid && git config --global user.name ci
+      - run: python -m pytest -q -p no:cacheprovider lean/tests
   prove:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     # Two outside reviews, 12 Nov: "every approved rule is proven" had to be taken on trust, because a full run takes

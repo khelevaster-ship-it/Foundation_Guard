@@ -1,0 +1,10 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -459,7 +459,6 @@
+ def guarded(path, cfg, cwd, whole=False):
+     """The guarded place this path is, or is inside; with whole (a delete or move), also one it holds."""
+     path = HOME_NOW.sub("~", path)
+-    path = os.path.expanduser(path) if path.startswith("~") else path
+     p = norm(path if os.path.isabs(path) or re.match(r"^/[a-zA-Z]/", path) else os.path.join(cwd, path))
+     for g in guarded_places(cfg):
+         if p == g or p.startswith(g + "/") or whole and g.startswith(p.rstrip("/") + "/"):

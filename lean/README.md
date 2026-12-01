@@ -33,9 +33,16 @@ numbers are in, treat it as an experiment. The full kit stays in this repository
 | Strict reader (optional) | extras/strict | For smaller or local models and AI tools other than Claude Code: reads each command line the way it will run |
 | Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
 
-The core is about 2,250 lines with no test switches (the extras have none either), and the strict reader about 170.
-Each of the 62 rules (APPROVED.md) is proven by a patch that breaks
+The core is about 2,250 lines with no test switches (the extras have none either), and the strict reader about 200.
+Each of the 66 rules (APPROVED.md) is proven by a patch that breaks
 it, applied to a throwaway copy of the kit: `python tools/core_rows.py --prove`.
+
+The variant tester (`python tools/fuzz.py`) measures the refuse list against harm that really happens: twelve kinds of
+harm, each spelled the plain ways and then rewritten about 45 ways (wrappers, values, quotes, small programs, scripts
+written and run), each variant run for real in a throwaway project. On 1 Dec 2026, of 4,002 variants that did real harm,
+the core alone stopped 59% (it reads plain spellings; nearly all it misses are odd ones) and with strict 95%; of 1,166
+rewritten ordinary steps, the only refusals were the deliberate ones (git aliases, shells wrapped five deep). The kit's
+checks fail if any harm's stopped count falls (`tools/fuzz_score.json`). The core stays under 2,500 lines.
 
 ## Install (the owner, in their own terminal)
 

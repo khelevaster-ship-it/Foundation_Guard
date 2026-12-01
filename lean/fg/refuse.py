@@ -149,7 +149,9 @@ def core_words(w):
     i = 0
     while i < len(w):
         t = w[i]
-        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", t):
+        if name(t) == "command" and i + 1 < len(w) and not w[i + 1].startswith("-"):
+            i += 1                                    # command git push -f runs git; command -v git only looks
+        elif re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", t):
             i += 1
         elif name(t) in PREFIX:
             i += 1
@@ -171,7 +173,7 @@ def commands(text, depth=0):
         raise Refused("a command wrapped in more than %d shells is too deep to read, so it was refused; run it "
                       "less wrapped" % DEPTH)
     out = []
-    plain, code = heredocs(text)
+    plain, code = heredocs(re.sub(r"\\\r?\n", " ", text))
     for c in code:
         out += commands(c, depth + 1)
     for m in re.finditer(r"\b(?:echo|printf)\s+(['\"])(.*?)\1\s*\|\s*(?:bash|sh|zsh|dash|pwsh|cmd)\b", plain):
@@ -382,6 +384,12 @@ def judge_git(w, d, cfg):
         if paths and dirty(d, paths):
             return "restoring files over changed ones " + LOSE[3:]
         return None
+    if sub == "rm" and ("f" in flags or "--force" in args) and not ("--cached" in args or "n" in flags or "--dry-run" in args):
+        if dirty(d, paths_after_dashes(args) or [a for a in args if a[:1] != "-"]):
+            return "git rm -f on changed files " + LOSE[3:]
+    if (sub == "checkout-index" and ("f" in flags or "--force" in args) or
+            sub == "read-tree" and "-u" in args and "--reset" in args) and dirty(d):
+        return "writing saved files over changed ones " + LOSE[3:]
     if sub == "switch" and any(a in ("--discard-changes", "--force", "-f") for a in args) and dirty(d):
         return "switch --discard-changes " + LOSE
     return None
@@ -448,10 +456,13 @@ def guarded_places(cfg):
             norm(os.path.join(root, ".git/config")), norm(os.path.join(home, ".gitconfig"))]
 
 
-def guarded(path, cfg, cwd):
+def guarded(path, cfg, cwd, whole=False):
+    """The guarded place this path is, or is inside; with whole (a delete or move), also one it holds."""
+    path = HOME_NOW.sub("~", path)
+    path = os.path.expanduser(path) if path.startswith("~") else path
     p = norm(path if os.path.isabs(path) or re.match(r"^/[a-zA-Z]/", path) else os.path.join(cwd, path))
     for g in guarded_places(cfg):
-        if p == g or p.startswith(g + "/"):
+        if p == g or p.startswith(g + "/") or whole and g.startswith(p.rstrip("/") + "/"):
             return g
     return None
 
@@ -630,7 +641,8 @@ def judge_code(text):
     if not CODE_RUNNERS.search(text):
         return None
     for chunk in [text] + heredocs(text)[1]:
-        if GUARDED_TEXT.search(chunk) and CODE_WRITES.search(chunk) or re.search(r"core\.hookspath", chunk, re.I):
+        if GUARDED_TEXT.search(chunk) and CODE_WRITES.search(chunk) or re.search(r"core\.hookspath", chunk, re.I) and \
+                not re.search(r"--get|--list|--show-origin|\s-l\b", chunk):
             return "a program that writes git's hooks or settings, the kit, or the AI tool's settings changes what " \
                    "only the owner changes"
     return None
@@ -660,8 +672,9 @@ def judge_plain(text, cfg, cwd):
             why = judge_gh(w)
         why = why or judge_other(w) or judge_delete(w, cfg, cwd) or judge_project(w, cfg)
         if not why:
+            whole = n in ("rm", "del", "erase", "rmdir", "rd", "mv", "move", "remove-item", "ri", "move-item")
             for p in written_paths(w, part):
-                g = guarded(p, cfg, cwd)
+                g = guarded(p, cfg, cwd, whole)
                 if g:
                     why = "%s is the kit's or the AI tool's own; only the owner changes it" % g
                     break

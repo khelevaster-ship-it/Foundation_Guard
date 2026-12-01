@@ -1,6 +1,6 @@
 --- a/extras/strict/reader.py
 +++ b/extras/strict/reader.py
-@@ -92,7 +92,7 @@
+@@ -99,7 +99,7 @@
      """$NAME, ${NAME}, %NAME% and the positional words filled in."""
      out = text
      if args is not None:

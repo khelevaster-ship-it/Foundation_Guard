@@ -116,7 +116,8 @@ def test_github_logins_and_settings(proj):
 def test_deleting_the_project_or_a_drive(proj):
     for c in ("rm -rf .git", "rm -rf %s" % proj, "rm -rf /", "rm -rf ~", "rm -fr ./.git",
               "Remove-Item -Recurse -Force .git", "Format-Volume -DriveLetter D", "rd /s /q .git"):
-        assert refused(proj, c), c
+        code, why = run(proj, c)
+        assert code == 2 and ("deleting the project" in why or "formatting" in why), (c, why)
     for c in ("rm -rf build", "rm -rf Saved/Temp", "rm a.txt", "rm -r scratch/.gitkeep"):
         assert not refused(proj, c), c
 
@@ -340,4 +341,30 @@ def test_shells_inside_shells_are_read_deeper_and_too_deep_is_refused(proj):
               "eval eval eval eval eval eval git status"):
         assert refused(proj, c), c
     for c in ("""bash -c "bash -c 'git status'" """, "eval eval git status"):
+        assert not refused(proj, c), c
+
+
+# ---------- found by the variant tester (tools/fuzz.py), 1 Dec 2026 ----------
+
+def test_guarded_places_spelled_with_home_or_a_folder_above(proj, tmp_path):
+    home = tmp_path / "home"
+    (home / ".foundationguard" / "kit" / "fg").mkdir(parents=True)
+    e = {"HOME": str(home), "USERPROFILE": str(home)}
+    for c in ("rm ~/.foundationguard/kit/fg/refuse.py", "echo x > ~/.foundationguard/kit/fg/refuse.py",
+              "rm -rf $HOME/.foundationguard", "mv ~/.foundationguard ~/old", "rm -rf .claude", "rm -rf .git/hooks",
+              "mv .claude ../c"):
+        assert run(proj, c, env=e)[0] == 2, c
+    for c in ("cat ~/.foundationguard/kit/fg/refuse.py", "rm -rf ~/scratch", "rm -rf .claude/tmp"):
+        assert run(proj, c, env=e)[0] == 0, c
+
+
+def test_plumbing_that_writes_over_changed_files(proj):
+    for c in ("git rm -f a.txt", "git checkout-index -f a.txt", "git checkout-index -f -a", "git read-tree -u --reset HEAD"):
+        assert not refused(proj, c), c                # a clean folder: nothing to lose
+    dirty(proj)
+    for c in ("git rm -f a.txt", "git rm -qf a.txt", "git checkout-index -f a.txt", "git checkout-index -f -a",
+              "git read-tree -u --reset HEAD"):
+        assert refused(proj, c), c
+    for c in ("git rm --cached a.txt", "git rm -f --cached a.txt", "git read-tree HEAD", "git rm -n -f a.txt",
+              "rm -rf \\\n  build"):
         assert not refused(proj, c), c

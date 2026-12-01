@@ -24,12 +24,13 @@ def test_every_break_still_fits_and_the_list_matches():
     assert p.returncode == 0, p.stdout
 
 
-def test_core_size_is_reported():
+def test_core_stays_under_its_cap():
     lines = 0
     for f in core_files():
         for l in open(f, encoding="utf-8"):
             s = l.strip()
             if s and not s.startswith("#"):
                 lines += 1
-    print("core: %d lines in %d files (the reviewer's target is about 2,000)" % (lines, len(core_files())))
-    assert lines < 3000          # a report, not a pass line: this only catches the core doubling unnoticed
+    print("core: %d lines in %d files (the cap is 2,500)" % (lines, len(core_files())))
+    total = sum(1 for f in core_files() for _ in open(f, encoding="utf-8"))
+    assert total <= 2500, "the core is %d lines; over 2,500 needs the owner's yes (owner, 1 Dec 2026)" % total
