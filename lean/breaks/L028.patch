@@ -1,6 +1,6 @@
 --- a/fg/note.py
 +++ b/fg/note.py
-@@ -78,7 +78,7 @@
+@@ -79,7 +79,7 @@
      for kind, what, evidence in found:
          if kind in ("value changed", "rewritten", "lock"):
              continue

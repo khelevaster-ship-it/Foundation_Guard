@@ -1,0 +1,11 @@
+--- a/fg/gate.py
++++ b/fg/gate.py
+@@ -35,7 +35,7 @@
+ def msys_pty_name(name):
+     """True for the pipe name Git Bash's own window (mintty) gives a program's input: Windows Python sees a pipe there,
+     though the owner is typing at it."""
+-    return bool(re.search(r"\\(msys|cygwin)-[0-9a-f]+-pty\d+-from-master$", name or ""))
++    return False and bool(re.search(r"\\(msys|cygwin)-[0-9a-f]+-pty\d+-from-master$", name or ""))
+ 
+ 
+ def typed_at(f):

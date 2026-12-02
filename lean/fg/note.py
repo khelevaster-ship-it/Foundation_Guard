@@ -20,6 +20,7 @@ import config as C
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COUNTER = os.path.join(KIT, "extras", "counter", "facts.py")
+GATE = os.path.join(KIT, "fg", "gate.py").replace("\\", "/")
 
 
 def main_ref(cfg):
@@ -97,34 +98,37 @@ def owner_said_yes(cfg, hold):
     return all(fingerprint([h]) in covered for h in hold)
 
 
-def build(cfg, head="HEAD"):
-    """Everything the note says: {"base", "counted", "owner_files", "hold", "yes"}."""
-    base = main_ref(cfg)
+def build(cfg, base=None, label=None, head="HEAD"):
+    """Everything the note says: {"base", "commits", "counted", "owner_files", "hold", "yes"}. The base is main unless
+    given: the gate gives the copy already uploaded, so an upload is judged on what it adds."""
+    base = base or main_ref(cfg)
     if not base:
-        return {"base": None, "counted": None, "owner_files": [], "hold": [], "yes": True}
+        return {"base": None, "commits": 0, "counted": None, "owner_files": [], "hold": [], "yes": True}
     mb, files = changed_files(cfg, base, head)
+    commits = int(C.git(cfg["_root"], "rev-list", "--count", "%s..%s" % (mb, head)).stdout.strip() or 0) if mb else 0
     counted = count(cfg, base, head)
     mine = list(cfg.get("owner_only") or []) + [cfg["approved_file"], "foundationguard.json", "secrets_allow.txt"]
     owner_files = [f for f in files if matches(f, mine)]
     hold = approved_findings(cfg, counted["found"], mb)
-    return {"base": base, "counted": counted, "owner_files": owner_files, "hold": hold, "yes": owner_said_yes(cfg, hold)}
+    return {"base": label or base, "commits": commits, "counted": counted, "owner_files": owner_files, "hold": hold,
+            "yes": owner_said_yes(cfg, hold)}
 
 
 def text(n, short=False):
     if not n["base"]:
         return "FoundationGuard: no main branch to compare with, so there is no note yet."
     c = n["counted"]
-    lines = [c["line"]]
+    lines = ["Compared with %s: %d commit(s)." % (n["base"], n.get("commits", 0)), c["line"]]
     if c.get("facts") and not short:
         lines.append(c["facts"])
     elif short:
         lines += ["- %s: %s" % (w, k) for k, w, _ in c["found"] if k not in ("value changed", "rewritten")][:12]
     if n["owner_files"]:
-        lines.append("Your files changed: " + ", ".join(n["owner_files"][:12]) +
+        lines.append("Your files changed since %s: " % n["base"] + ", ".join(n["owner_files"][:12]) +
                      (" and %d more" % (len(n["owner_files"]) - 12) if len(n["owner_files"]) > 12 else "") + ".")
     if n["hold"] and not n["yes"]:
         lines.append("WAITS FOR YOUR YES: a check that guards something you approved changed (%d line(s) above). "
-                     "In your own terminal: python fg/gate.py --owner-yes \"your words\"" % len(n["hold"]))
+                     "In your own terminal: python %s --owner-yes \"your words\"" % (len(n["hold"]), GATE))
     return "\n".join(lines)
 
 

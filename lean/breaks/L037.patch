@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -248,7 +248,7 @@
+@@ -285,7 +285,7 @@
      for k in [k for k in os.environ if k.startswith(("GIT_CONFIG", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME")) or
                k in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "GIT_DIR", "GIT_WORK_TREE", "NODE_OPTIONS", "FG_BREAK")]:
          os.environ.pop(k, None)                   # no settings handed in from outside

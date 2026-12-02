@@ -1,0 +1,11 @@
+--- a/extras/counter/weaken.py
++++ b/extras/counter/weaken.py
+@@ -109,7 +109,7 @@
+     for v in x:
+         if v in y:
+             continue
+-        twin = new_by_name.get(_named(v)) if _named(v) else None
++        twin = None
+         if twin is None:
+             gone.append(v)
+         else:                                               # the same named entry, changed: judge what changed in it

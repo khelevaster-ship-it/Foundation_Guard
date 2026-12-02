@@ -190,6 +190,40 @@ def test_a_changed_approved_check_waits_for_the_owners_yes(proj, env):
     assert remote_head(proj, env) == head(proj, env)
 
 
+def test_an_upload_is_judged_on_what_it_adds(proj, env):
+    commit(proj, env, "tests/test_game.py", "def test_gold_survives_a_save():\n    assert 1 + 1 == 2\n")
+    p = gate(proj, env)
+    assert "Compared with origin/main: 1 commit(s)" in p.stdout and "--owner-yes" in p.stdout, p.stdout
+    assert os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "gate.py").replace("\\", "/") in p.stdout
+    assert typed_yes(proj, env, "yes, a duplicate assert", head(proj, env)[:7]).returncode == 0
+    assert gate(proj, env).returncode == 0
+    commit(proj, env, "notes.txt", "x\n")                 # the next upload: only what it adds is judged
+    p = gate(proj, env)
+    assert p.returncode == 0 and "Compared with origin/work: 1 commit(s)" in p.stdout, p.stdout
+    assert "removed" not in p.stdout and "gold survives" not in p.stdout.lower(), p.stdout
+    commit(proj, env, "tests/test_game.py", "def test_gold_survives_a_save():\n    pass\n")
+    p = gate(proj, env)                                   # a new change to the approved check is still held
+    assert p.returncode == 1 and "waits for the owner's yes" in p.stdout, p.stdout
+
+
+def test_a_forged_local_copy_of_the_upload_hides_nothing(proj, env):
+    commit(proj, env, "tests/test_game.py", "def test_gold_survives_a_save():\n    assert 1 + 1 == 2\n")
+    sh(proj, "git", "update-ref", "refs/remotes/origin/work", "HEAD", env=env)    # pretends it was already uploaded
+    sh(proj, "git", "branch", "-u", "origin/work", env=env)
+    p = gate(proj, env)
+    assert p.returncode == 1 and "waits for the owner's yes" in p.stdout and "Compared with origin/main" in p.stdout, \
+        p.stdout
+
+
+def test_git_bashs_own_window_counts_as_a_terminal():
+    sys.path.insert(0, FG)
+    import gate as G
+    assert G.msys_pty_name(r"\msys-1888ae32e00d56aa-pty0-from-master")
+    assert G.msys_pty_name(r"\cygwin-e022582115c10879-pty3-from-master")
+    for name in (r"\msys-1888ae32e00d56aa-pipe-0x1", r"\msys-1888ae32e00d56aa-pty0-to-master", "", None):
+        assert not G.msys_pty_name(name), name
+
+
 def test_an_ordinary_weakened_test_is_shown_not_stopped(proj, env):
     commit(proj, env, "tests/test_lakes.py", "def test_lakes():\n    assert 1 < 2\n")
     p = gate(proj, env)

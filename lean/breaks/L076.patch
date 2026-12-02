@@ -1,0 +1,11 @@
+--- a/fg/gate.py
++++ b/fg/gate.py
+@@ -121,7 +121,7 @@
+     root = cfg["_root"]
+     br = C.git(root, "branch", "--show-current").stdout.strip()
+     if br:                                  # asked of GitHub itself: a local ref or upstream setting can't stand in
+-        p = C.git(root, "ls-remote", "origin", "refs/heads/" + br)
++        p = C.git(root, "rev-parse", "origin/" + br)
+         sha = p.stdout.split()[0] if p.returncode == 0 and p.stdout.strip() else ""
+         if sha and C.git(root, "merge-base", "--is-ancestor", sha, "HEAD").returncode == 0:
+             return sha, "origin/" + br
