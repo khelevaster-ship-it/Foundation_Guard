@@ -13,7 +13,8 @@ What setup does:
   2. writes foundationguard.json if the project has none (fill in gate_command if setup can't find the tests);
   3. adds the refuse list and the status line to Claude Code's project settings (.claude/settings.json), keeping every
      other hook the project has, and replacing the full kit's hooks if they are there;
-  4. installs git's pre-push hook (.git/hooks/pre-push);
+  4. installs git's pre-push hook (.git/hooks/pre-push), keeping the project's own one (run after the kit's check)
+     and Git LFS's upload of large files if the project uses LFS;
   5. checks with gh that GitHub's lock on main is on (a pull request needed, no forced uploads) and stops if it is
      off; it only warns when it can't tell (no gh, no GitHub remote).
 Kit updates come as one bundle a week: setup says when the last install was, and the status line shows it.
@@ -152,18 +153,73 @@ def claude_settings(root, remove=False):
         say("took out %d hook(s) of the kit's older copy from .claude/settings.json." % replaced)
 
 
+KEPT = "pre-push.before-foundationguard"     # the project's own pre-push hook, kept and run after the kit's
+
+
+def uses_lfs(root):
+    """True if this project keeps files in Git LFS: LFS is set up in its own git settings, or a .gitattributes in it
+    sends files there. (A machine-wide LFS setup alone doesn't count: it is there for every project.)"""
+    if subprocess.run(["git", "-C", root, "config", "--local", "--get-regexp", r"^filter\.lfs\."],
+                      capture_output=True, text=True).stdout.strip():
+        return True
+    return subprocess.run(["git", "-C", root, "grep", "-q", "--untracked", "-F", "filter=lfs", "--", ".gitattributes",
+                           ":(glob)**/.gitattributes"], capture_output=True, text=True).returncode == 0
+
+
+def hook_text(root, kept):
+    """The kit's pre-push hook. git hands a pre-push hook the list of what is being pushed on its input once, so the
+    hook keeps it and gives it to each step: the kit's check, then the project's own hook if it had one, then Git LFS's
+    upload of the large files (which git-lfs's own hook did before the kit took the hook's place)."""
+    kept_text = ""
+    if os.path.isfile(kept):
+        with open(kept, encoding="utf-8", errors="replace") as h:
+            kept_text = h.read()
+    lines = ['#!/bin/sh',
+             '# FoundationGuard lean: every pushed commit must be the one the gate passed. Then the project\'s own',
+             '# pre-push hook (kept as %s) and Git LFS run, as they did before the kit.' % KEPT,
+             'refs=$(cat)',
+             'feed() { if [ -n "$refs" ]; then printf \'%s\\n\' "$refs"; fi; }',
+             'feed | %s "$@" || exit 1' % hook_cmd("prepush.py"),
+             'kept="$(dirname "$0")/%s"' % KEPT,
+             'if [ -x "$kept" ]; then feed | "$kept" "$@" || exit 1; fi']
+    if uses_lfs(root) and "git lfs pre-push" not in kept_text and "git-lfs pre-push" not in kept_text:
+        lines += ['command -v git-lfs >/dev/null 2>&1 || { echo "FoundationGuard pre-push: this project keeps files in '
+                  'Git LFS but git-lfs isn\'t installed, so they can\'t be sent. Install Git LFS, then upload again."; exit 2; }',
+                  'feed | git lfs pre-push "$@" || exit 1']
+    lines.append('exit 0')
+    return "\n".join(lines) + "\n"
+
+
+def is_our_hook(f):
+    try:
+        with open(f, encoding="utf-8", errors="replace") as h:
+            return "FoundationGuard lean" in h.read()
+    except OSError:
+        return False
+
+
 def git_hook(root, remove=False):
     p = subprocess.run(["git", "rev-parse", "--git-path", "hooks"], cwd=root, capture_output=True, text=True)
     d = os.path.join(root, p.stdout.strip() or ".git/hooks")
     f = os.path.join(d, "pre-push")
+    kept = os.path.join(d, KEPT)
     if remove:
-        if os.path.exists(f):
+        if is_our_hook(f):
             os.remove(f)
+            if os.path.isfile(kept):
+                os.replace(kept, f)                  # the project's own hook goes back where it was
         return
     os.makedirs(d, exist_ok=True)
+    if os.path.isfile(f) and not is_our_hook(f):
+        if os.path.exists(kept):
+            n = 2
+            while os.path.exists("%s.%d" % (kept, n)):
+                n += 1
+            os.replace(kept, "%s.%d" % (kept, n))      # an older kept hook is never lost
+        os.replace(f, kept)
+        say("kept the project's own pre-push hook as .git/hooks/%s; the kit's hook runs it after its own check." % KEPT)
     with open(f, "w", encoding="utf-8", newline="\n") as h:
-        h.write('#!/bin/sh\n# FoundationGuard lean: every pushed commit must be the one the gate passed.\n'
-                'exec %s "$@"\n' % hook_cmd("prepush.py"))
+        h.write(hook_text(root, kept))
     os.chmod(f, 0o755)
 
 

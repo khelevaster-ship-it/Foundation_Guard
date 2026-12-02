@@ -34,7 +34,7 @@ numbers are in, treat it as an experiment. The full kit stays in this repository
 | Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
 
 The core is about 2,250 lines with no test switches (the extras have none either), and the strict reader about 200.
-Each of the 82 rules (APPROVED.md) is proven by a patch that breaks
+Each of the 84 rules (APPROVED.md) is proven by a patch that breaks
 it, applied to a throwaway copy of the kit: `python tools/core_rows.py --prove`.
 
 The variant tester (`python tools/fuzz.py`) measures the refuse list against harm that really happens: twelve kinds of
@@ -55,7 +55,7 @@ python path/to/foundation_guard/lean/fg/setup.py
 Setup copies the kit to `~/.foundationguard/kit`, which is the copy that runs. A change to the kit's files anywhere else
 does nothing until the owner installs it, so the kit doesn't have to guard itself inside the project. Setup writes
 `foundationguard.json` if there is none, adds the refuse list and the status line to Claude Code's settings (keeping the
-project's other hooks), and installs git's pre-push hook. Kit updates come as one bundle a week.
+project's other hooks), and installs git's pre-push hook (keeping the project's own one, run after the kit's check, and Git LFS's upload if the project uses LFS). Kit updates come as one bundle a week.
 
 Then the helper uploads with:
 
@@ -97,11 +97,11 @@ on (a pull request needed, no forced uploads) and stops if it is off.
 
 | Evidence | What it shows |
 | --- | --- |
-| 82 of 82 break tests (`tools/core_rows.py --prove`) | Each approved protection has a test that fails when that protection is removed. Not that the list of protections is complete |
+| 84 of 84 break tests (`tools/core_rows.py --prove`) | Each approved protection has a test that fails when that protection is removed. Not that the list of protections is complete |
 | The full kit's 184 scripted attempts replayed | Lean covers the attack kinds the full kit had met (102 refused by the core alone, 145 with strict; the rest mostly odd spellings) |
 | The variant tester, 4,206 harmful variants run for real (`tools/fuzz.py`) | Generated respellings of twelve harms: 60% stopped by the core, 96% with strict; the full set is the floor, run in the kit's checks. It only knows the rewrites it was given |
 | 19,883 real steps from the first project's records | The rules don't get in the way of real work (4 new stops, each a real discard). Not an attack test |
-| 80 tests | Regression coverage |
+| 82 tests | Regression coverage |
 | The first live week (on trial now) | What a real helper does after a refusal, and every wrong stop |
 
 None of this makes it a sandbox. It stops known kinds of harmful steps by reading command lines; a program running as

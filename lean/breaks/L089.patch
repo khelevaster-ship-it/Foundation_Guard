@@ -1,0 +1,11 @@
+--- a/fg/setup.py
++++ b/fg/setup.py
+@@ -216,7 +216,7 @@
+             while os.path.exists("%s.%d" % (kept, n)):
+                 n += 1
+             os.replace(kept, "%s.%d" % (kept, n))      # an older kept hook is never lost
+-        os.replace(f, kept)
++        os.remove(f)
+         say("kept the project's own pre-push hook as .git/hooks/%s; the kit's hook runs it after its own check." % KEPT)
+     with open(f, "w", encoding="utf-8", newline="\n") as h:
+         h.write(hook_text(root, kept))

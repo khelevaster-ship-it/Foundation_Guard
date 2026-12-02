@@ -1,0 +1,11 @@
+--- a/fg/setup.py
++++ b/fg/setup.py
+@@ -182,7 +182,7 @@
+              'feed | %s "$@" || exit 1' % hook_cmd("prepush.py"),
+              'kept="$(dirname "$0")/%s"' % KEPT,
+              'if [ -x "$kept" ]; then feed | "$kept" "$@" || exit 1; fi']
+-    if uses_lfs(root) and "git lfs pre-push" not in kept_text and "git-lfs pre-push" not in kept_text:
++    if False and "git lfs pre-push" not in kept_text and "git-lfs pre-push" not in kept_text:
+         lines += ['command -v git-lfs >/dev/null 2>&1 || { echo "FoundationGuard pre-push: this project keeps files in '
+                   'Git LFS but git-lfs isn\'t installed, so they can\'t be sent. Install Git LFS, then upload again."; exit 2; }',
+                   'feed | git lfs pre-push "$@" || exit 1']

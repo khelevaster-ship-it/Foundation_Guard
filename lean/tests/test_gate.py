@@ -269,6 +269,51 @@ def test_prepush_refuses_tags_deletes_and_protected(proj, env):
         assert p.returncode != 0, args
 
 
+def test_the_projects_own_pre_push_hook_and_git_lfs_still_run(proj, env, tmp_path):
+    """Setup used to write its hook over the project's own, git-lfs's among them, so large files were never sent and
+    GitHub refused the upload. Now the project's hook is kept and run after the kit's check, and LFS's upload runs too,
+    each given the list of what is being pushed."""
+    hooks = os.path.join(proj, ".git", "hooks")
+    log = tmp_path / "ran.txt"
+    own = os.path.join(hooks, "pre-push")
+    with open(own, "w", newline="\n") as h:
+        h.write('#!/bin/sh\necho "own $1 $(cat | wc -l)" >> "%s"\n' % log)
+    os.chmod(own, 0o755)
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "git-lfs").write_text('#!/bin/sh\necho "lfs $1 $2 $(cat | wc -l)" >> "%s"\n' % log)
+    os.chmod(str(fake / "git-lfs"), 0o755)
+    e = dict(env, PATH=str(fake) + os.pathsep + env.get("PATH", ""))
+    with open(os.path.join(proj, ".gitattributes"), "w") as h:
+        h.write("*.glyr filter=lfs diff=lfs merge=lfs -text\n")
+    sh(proj, "git", "add", "-A", env=e)
+    sh(proj, "git", "commit", "-q", "-m", "lfs", env=e)
+    sh(proj, sys.executable, os.path.join(FG, "setup.py"), env=e)
+    assert os.path.exists(os.path.join(hooks, "pre-push.before-foundationguard"))
+    assert "prepush.py" in open(own).read()
+    p = sh(proj, sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "gate.py"), check=False, env=e)
+    assert p.returncode == 0, p.stdout + p.stderr
+    ran = log.read_text().split("\n")
+    assert "own origin 1" in ran and "lfs pre-push origin 1" in ran, ran
+    sh(proj, sys.executable, os.path.join(FG, "setup.py"), env=e)       # installing again keeps the one kept hook
+    assert not os.path.exists(os.path.join(hooks, "pre-push.before-foundationguard.2"))
+    sh(proj, sys.executable, os.path.join(FG, "setup.py"), "--remove", env=e)
+    assert open(own).read().startswith('#!/bin/sh\necho "own')        # --remove puts the project's own hook back
+    assert not os.path.exists(os.path.join(hooks, "pre-push.before-foundationguard"))
+
+
+def test_a_refused_push_stops_before_the_projects_own_hook(proj, env, tmp_path):
+    hooks = os.path.join(proj, ".git", "hooks")
+    log = tmp_path / "ran.txt"
+    own = os.path.join(hooks, "pre-push.before-foundationguard")
+    with open(own, "w", newline="\n") as h:
+        h.write('#!/bin/sh\necho ran >> "%s"\n' % log)
+    os.chmod(own, 0o755)
+    commit(proj, env, "notes.txt", "x\n")
+    p = sh(proj, "git", "push", "origin", "work", check=False, env=env)
+    assert p.returncode != 0 and not log.exists()
+
+
 # ---------- receipts ----------
 
 def test_every_gate_run_leaves_a_receipt(proj, env):
