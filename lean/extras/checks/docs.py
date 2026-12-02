@@ -139,6 +139,8 @@ def _number_claims(d, i, line, code, out):
 
 class _TruthCtx:
     def __init__(self, repo, switch_pattern, branches, ignored):
+        loose = getattr(repo, "untracked", frozenset())
+        repo = {p: t for p, t in repo.items() if p not in loose}           # what a clean copy of the commit holds
         self.repo, self.branches, self.ignored = repo, branches, ignored
         self.code = code_files(repo)
         self.sw = re.compile(switch_pattern) if switch_pattern else None
@@ -255,11 +257,19 @@ def git(root, *a):
     return subprocess.run(["git", *a], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
+class Listing(dict):
+    """{path: text} for the project's files, with the ones git doesn't track yet set apart: their docs are still read,
+    but a path or switch is only real when git has it (tracked or added), or a clean copy of the commit fails."""
+    untracked = frozenset()
+
+
 def read_repo(root):
-    out = {}
+    out = Listing()
     listed = git(root, "ls-files").stdout.splitlines()
     if not BREAK("docs_untracked"):
-        listed += git(root, "ls-files", "--others", "--exclude-standard").stdout.splitlines()   # new docs not committed yet
+        loose = git(root, "ls-files", "--others", "--exclude-standard").stdout.splitlines()   # new docs not committed yet
+        out.untracked = frozenset(loose)
+        listed += loose
     for p in listed:
         if p.lower().endswith(CODE_EXT + SETTINGS_EXT + (".md", ".txt")) or "." not in os.path.basename(p):
             try:

@@ -255,6 +255,9 @@ ROWS = [
     ("L086", "Git's own ignore list for the folder (.git/info/exclude) is the owner's: it could hide a file from the gate",
      ATTACK, "test_kit_and_settings_are_the_owners", "fg/refuse.py",
      'norm(os.path.join(root, ".git/info")),', ''),
+    ("L087", "The docs check counts a file as real only when git has it, as a clean copy of the commit would", FIRSTRUN,
+     "test_a_doc_naming_a_file_git_doesnt_have_fails_as_it_would_in_a_clean_copy", "extras/checks/docs.py",
+     "        repo = {p: t for p, t in repo.items() if p not in loose}", "        repo = dict(repo)"),
     ("L067", "Setup stops when GitHub's lock on main is off (a pull request, no forced uploads, no deleting); a branch "
              "that isn't on GitHub is skipped", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),

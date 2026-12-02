@@ -36,3 +36,22 @@ def test_a_named_data_entry_with_a_changed_value_is_not_removed():
     W._json_weaker("pins.json", json.dumps({"switches": [{"name": "a", "value": {"default": "0", "strict": True}}]}),
                    looser, why)
     assert why == ["'switches.a.value.strict' was switched off"], why
+
+
+def test_a_doc_naming_a_file_git_doesnt_have_fails_as_it_would_in_a_clean_copy(tmp_path):
+    import subprocess
+    sys.path.insert(0, os.path.join(LEAN, "extras", "checks"))
+    import docs as D
+    g = lambda *a: subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
+    g("init", "-q")
+    (tmp_path / "Docs").mkdir()
+    (tmp_path / "Docs" / "notes.md").write_text("The runs are in `Tools/runs.json`.\n")
+    (tmp_path / "Tools").mkdir()
+    (tmp_path / "Tools" / "runs.json").write_text("{}\n")
+    g("add", "Docs/notes.md")
+    wrong = D.truth(D.read_repo(str(tmp_path)), ["Docs/notes.md"])
+    assert [w[2] for w in wrong] == ["Tools/runs.json"], wrong             # on disk, but not in git
+    g("add", "Tools/runs.json")
+    assert D.truth(D.read_repo(str(tmp_path)), ["Docs/notes.md"]) == []
+    (tmp_path / "Docs" / "new.md").write_text("See `Tools/gone.json`.\n")  # a new doc not added yet is still read
+    assert [w[2] for w in D.truth(D.read_repo(str(tmp_path)), ["Docs/new.md"])] == ["Tools/gone.json"]
