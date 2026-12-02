@@ -258,6 +258,12 @@ ROWS = [
     ("L087", "The docs check counts a file as real only when git has it, as a clean copy of the commit would", FIRSTRUN,
      "test_a_doc_naming_a_file_git_doesnt_have_fails_as_it_would_in_a_clean_copy", "extras/checks/docs.py",
      "        repo = {p: t for p, t in repo.items() if p not in loose}", "        repo = dict(repo)"),
+    ("L088", "The pre-push hook runs Git LFS's upload when the project keeps files in LFS, as git-lfs's own hook did",
+     FIRSTRUN, "test_the_projects_own_pre_push_hook_and_git_lfs_still_run", "fg/setup.py",
+     "    if uses_lfs(root) and", "    if False and"),
+    ("L089", "Setup keeps the project's own pre-push hook and runs it after the kit's check; --remove puts it back",
+     FIRSTRUN, "test_the_projects_own_pre_push_hook_and_git_lfs_still_run", "fg/setup.py",
+     "        os.replace(f, kept)\n", "        os.remove(f)\n"),
     ("L067", "Setup stops when GitHub's lock on main is off (a pull request, no forced uploads, no deleting); a branch "
              "that isn't on GitHub is skipped", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),
