@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -386,7 +386,7 @@
+@@ -400,7 +400,7 @@
          if paths and dirty(d, paths):
              return "restoring files over changed ones " + LOSE[3:]
          return None

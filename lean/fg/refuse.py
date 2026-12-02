@@ -44,7 +44,7 @@ READ_ONLY = {"grep", "egrep", "fgrep", "rg", "ag", "cat", "type", "less", "more"
              "write-host", "sort", "uniq", "cut", "awk", "jq", "diff", "file", "stat", "test", "[", "true", ":",
              "date", "basename", "dirname", "realpath", "readlink", "which", "where", "command", "tr", "column", "nl",
              "tee"}
-PREFIX = {"busybox", "toybox", "env", "sudo", "nohup", "time", "nice", "exec", "builtin", "noglob", "xargs", "call", "&", "start", "npx",
+PREFIX = {"busybox", "toybox", "env", "sudo", "nohup", "setsid", "time", "nice", "exec", "builtin", "noglob", "xargs", "call", "&", "start", "npx",
           "bunx", "pnpx"}
 KEYWORDS = {"if", "elif", "while", "until", "then", "do", "else", "coproc", "!"}
 WRAPPERS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell", "powershell.exe", "pwsh.exe", "cmd", "cmd.exe"}
@@ -274,8 +274,22 @@ def in_project(d, cfg):
     return top is not None and any(top == t for t in tops if t)
 
 
+LATER = [False]      # set while judging a line that runs something in the background: it may act after this check
+BACKGROUND = re.compile(r"(?<![&>|])&(?![&>])|(^|[\s;&|(])(nohup|setsid|disown|systemd-run|Start-Process|Start-Job|"
+                        r"crontab|schtasks)\b|(^|[;&|(\n])\s*(start|at|batch)\s", re.I)
+
+
+def runs_later(text):
+    """True when the line starts something that keeps running after it returns (cmd &, nohup, setsid, start, ...)."""
+    unquoted = re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", "''", strip_heredocs(text))
+    return bool(BACKGROUND.search(unquoted))
+
+
 def dirty(d, paths=()):
-    """True when the folder has uncommitted changes to tracked files (in these paths, if given). Unknown counts as yes."""
+    """True when the folder has uncommitted changes to tracked files (in these paths, if given). Unknown counts as yes.
+    Always yes for a line that runs something in the background: the work it would lose may not exist yet."""
+    if LATER[0]:
+        return True
     try:
         p = subprocess.run(["git", "-C", d, "status", "--porcelain", "--untracked-files=no", "--", *paths],
                            capture_output=True, text=True, timeout=SUB_TIMEOUT)
@@ -455,7 +469,8 @@ def guarded_places(cfg):
     return [norm(KIT), norm(os.path.join(home, ".foundationguard")), norm(os.path.join(home, ".claude/settings.json")),
             norm(os.path.join(root, ".claude/settings.json")), norm(os.path.join(root, ".claude/settings.local.json")),
             norm(os.path.join(root, ".git/hooks")), norm(os.path.join(root, ".git/foundationguard")),
-            norm(os.path.join(root, ".git/config")), norm(os.path.join(home, ".gitconfig"))]
+            norm(os.path.join(root, ".git/config")), norm(os.path.join(root, ".git/info")),
+            norm(os.path.join(home, ".gitconfig"))]
 
 
 def guarded(path, cfg, cwd, whole=False):
@@ -710,6 +725,18 @@ def judge_code(text):
 
 
 def judge_plain(text, cfg, cwd):
+    outer = LATER[0]                                  # a line inside a backgrounded one runs later too
+    later = LATER[0] = outer or runs_later(text)
+    try:
+        why = judge_line(text, cfg, cwd)
+    finally:
+        LATER[0] = outer
+    if why and later and "uncommitted work" in why:
+        why += " (it runs in the background, so work made after this check could be lost)"
+    return why
+
+
+def judge_line(text, cfg, cwd):
     cwd = cwd_after_cds(text, cwd)
     why = judge_code(text)
     if why:

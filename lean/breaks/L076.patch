@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -121,7 +121,7 @@
+@@ -126,7 +126,7 @@
      root = cfg["_root"]
      br = C.git(root, "branch", "--show-current").stdout.strip()
      if br:                                  # asked of GitHub itself: a local ref or upstream setting can't stand in

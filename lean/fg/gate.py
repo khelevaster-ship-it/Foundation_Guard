@@ -88,6 +88,11 @@ def head(root):
     return C.git(root, "rev-parse", "HEAD").stdout.strip()
 
 
+def untracked(root):
+    """Files in the folder that aren't in the commit and aren't ignored: a test could read them (a conftest.py)."""
+    return [x for x in C.git(root, "ls-files", "--others", "--exclude-standard").stdout.splitlines() if x]
+
+
 def clean(root):
     return C.git(root, "status", "--porcelain", "--untracked-files=no").stdout.strip() == ""
 
@@ -189,6 +194,11 @@ def checks(cfg):
     why = message_problem(cfg, rng)
     if why:
         first.append("COMMIT MESSAGE: " + why)
+    loose = untracked(cfg["_root"])
+    if loose:
+        first.append("UNTRACKED: files that aren't in the commit could change what the tests see, so the pass wouldn't "
+                     "be this commit's: %s%s. Commit them, move them out of the project, or add them to .gitignore."
+                     % (", ".join(loose[:8]), " and %d more" % (len(loose) - 8) if len(loose) > 8 else ""))
     if first:
         return False, "\n".join(first + ["(the tests were not run: these quick checks stopped the upload first)"]), None
     ok, msg = run_tests(cfg)

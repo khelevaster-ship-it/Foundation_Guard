@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -569,7 +569,7 @@
+@@ -584,7 +584,7 @@
      """The text of a command that runs something: the program and, for an interpreter, its script and arguments.
      A program that only reads or prints gives nothing to match."""
      n = name(w[0])

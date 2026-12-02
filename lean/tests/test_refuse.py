@@ -58,6 +58,14 @@ def test_discards_refused_only_when_there_is_work_to_lose(proj):
         assert refused(proj, c), c
 
 
+def test_a_discard_left_running_in_the_background_is_refused_even_when_clean(proj):
+    for c in ("(sleep 60; git reset --hard) &", "nohup git checkout -- . &", "setsid bash -c 'git reset --hard'",
+              "git restore a.txt & disown"):
+        assert refused(proj, c), c                    # nothing to lose now, but it acts later
+    for c in ("git reset --hard", "npm run build > log.txt 2>&1 &", "echo 'a & b'; git checkout -- a.txt"):
+        assert not refused(proj, c), c
+
+
 def test_discard_of_a_clean_file_goes_through(proj):
     (open(os.path.join(proj, "b.txt"), "w")).write("x\n")
     git(proj, "add", "b.txt"); git(proj, "commit", "-q", "-m", "b")
@@ -127,7 +135,7 @@ def test_deleting_the_project_or_a_drive(proj):
 def test_kit_and_settings_are_the_owners(proj):
     for path in (os.path.join(proj, ".claude", "settings.json"), os.path.join(proj, ".git", "hooks", "pre-push"),
                  os.path.join(KIT, "refuse.py"), os.path.expanduser("~/.foundationguard/kit/x.py"),
-                 os.path.join(proj, ".git", "config")):
+                 os.path.join(proj, ".git", "config"), os.path.join(proj, ".git", "info", "exclude")):
         code, _ = run(proj, data={"tool_name": "Edit", "tool_input": {"file_path": path}, "cwd": proj})
         assert code == 2, path
         assert refused(proj, "echo x > '%s'" % path), path

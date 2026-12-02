@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -101,7 +101,7 @@
+@@ -106,7 +106,7 @@
          return "'%s' is protected; it changes only through a pull request the owner merges." % br
      if cfg.get("work_branch") and br != cfg["work_branch"]:
          return "this project uploads only '%s'." % cfg["work_branch"]

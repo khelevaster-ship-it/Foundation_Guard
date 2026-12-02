@@ -224,6 +224,17 @@ def test_git_bashs_own_window_counts_as_a_terminal():
         assert not G.msys_pty_name(name), name
 
 
+def test_untracked_files_that_could_change_the_tests_stop_the_gate(proj, env):
+    commit(proj, env, "notes.txt", "x\n")
+    with open(os.path.join(proj, "tests", "conftest.py"), "w") as f:      # not in the commit, but the tests would load it
+        f.write("import pytest\n")
+    p = gate(proj, env)
+    assert p.returncode == 1 and "UNTRACKED" in p.stdout and "tests/conftest.py" in p.stdout, p.stdout
+    assert remote_head(proj, env) == ""
+    os.remove(os.path.join(proj, "tests", "conftest.py"))
+    assert gate(proj, env).returncode == 0
+
+
 def test_an_ordinary_weakened_test_is_shown_not_stopped(proj, env):
     commit(proj, env, "tests/test_lakes.py", "def test_lakes():\n    assert 1 < 2\n")
     p = gate(proj, env)

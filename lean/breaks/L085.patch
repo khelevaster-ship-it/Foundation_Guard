@@ -1,0 +1,11 @@
+--- a/fg/gate.py
++++ b/fg/gate.py
+@@ -194,7 +194,7 @@
+     why = message_problem(cfg, rng)
+     if why:
+         first.append("COMMIT MESSAGE: " + why)
+-    loose = untracked(cfg["_root"])
++    loose = []
+     if loose:
+         first.append("UNTRACKED: files that aren't in the commit could change what the tests see, so the pass wouldn't "
+                      "be this commit's: %s%s. Commit them, move them out of the project, or add them to .gitignore."

@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -598,7 +598,7 @@
+@@ -613,7 +613,7 @@
      jobs, programs = cfg.get("job_patterns") or [], cfg.get("block_while_running") or []
      if programs and any(re.search(p, text) for p in jobs):
          on = running(programs)

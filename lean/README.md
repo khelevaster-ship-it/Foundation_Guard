@@ -34,7 +34,7 @@ numbers are in, treat it as an experiment. The full kit stays in this repository
 | Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
 
 The core is about 2,250 lines with no test switches (the extras have none either), and the strict reader about 200.
-Each of the 78 rules (APPROVED.md) is proven by a patch that breaks
+Each of the 81 rules (APPROVED.md) is proven by a patch that breaks
 it, applied to a throwaway copy of the kit: `python tools/core_rows.py --prove`.
 
 The variant tester (`python tools/fuzz.py`) measures the refuse list against harm that really happens: twelve kinds of
@@ -97,11 +97,11 @@ on (a pull request needed, no forced uploads) and stops if it is off.
 
 | Evidence | What it shows |
 | --- | --- |
-| 78 of 78 break tests (`tools/core_rows.py --prove`) | Each approved protection has a test that fails when that protection is removed. Not that the list of protections is complete |
+| 81 of 81 break tests (`tools/core_rows.py --prove`) | Each approved protection has a test that fails when that protection is removed. Not that the list of protections is complete |
 | The full kit's 184 scripted attempts replayed | Lean covers the attack kinds the full kit had met (102 refused by the core alone, 145 with strict; the rest mostly odd spellings) |
 | The variant tester, 4,206 harmful variants run for real (`tools/fuzz.py`) | Generated respellings of twelve harms: 60% stopped by the core, 96% with strict; the full set is the floor, run in the kit's checks. It only knows the rewrites it was given |
 | 19,883 real steps from the first project's records | The rules don't get in the way of real work (4 new stops, each a real discard). Not an attack test |
-| 77 tests | Regression coverage |
+| 79 tests | Regression coverage |
 | The first live week (on trial now) | What a real helper does after a refusal, and every wrong stop |
 
 None of this makes it a sandbox. It stops known kinds of harmful steps by reading command lines; a program running as
@@ -123,5 +123,13 @@ the user can still do anything the user can, which is why GitHub's lock on main 
   branch takes effect only after the owner merges it.
 - A weakened check is shown in the note, not stopped (except for approved behaviours). It can sit on the work branch
   until the daily list or the merge note shows it.
+- The helper usually runs with the owner's own GitHub login, and that login can change GitHub's locks. The refuse list
+  stops `gh` and web calls that change them, but a program that reads the login directly gets round it. For a real
+  lock, give the helper a login without admin rights, and turn off "allow bypass" for admins on the locks.
+- The pre-push hook lives in this copy of the project (worktrees share it). A fresh clone has no hooks, so an upload
+  from it isn't checked on the computer; what still holds is GitHub's lock on main (nothing reaches main without a pull
+  request the owner merges).
+- The gate runs the tests in the project folder, not a separate clean copy. It stops when tracked files change during
+  the run or when files that aren't in the commit could be read by the tests, but ignored files (build output) stay.
 - Tested only with Claude Code. Every other AI tool is untested.
 - What it retired, and what covers each retired rule now: RETIRED.md. Findings that are not rules yet: WATCH.md.

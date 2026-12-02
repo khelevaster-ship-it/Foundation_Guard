@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -510,7 +510,7 @@
+@@ -525,7 +525,7 @@
                                   name(w[i + 1]) in ERASERS for i, t in enumerate(w)):
              k = next((i for i, t in enumerate(w[1:], 1) if t.startswith(("-", "(", "!", "\\("))), len(w))
              targets = w[1:k] or ["."]
