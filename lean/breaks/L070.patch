@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -674,7 +674,7 @@
+@@ -732,7 +732,7 @@
              why = judge_git(w, target_dir(w, cwd), cfg)
          elif not why and n in ("gh", "gh.exe"):
              why = judge_gh(w)

@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -645,7 +645,7 @@
+ def code_chunks(text, names=()):
+     """The code short programs on this line run: the line itself (python -c '...') with here-document bodies taken
+     out, the bodies fed to a program, and the code inside bodies a shell reads. A body written to a file is data."""
+-    names = set(names) | set(RUNNER_VAR.findall(text))
++    names = set(names)
+     runs = lambda t: bool(CODE_RUNNERS.search(t + " ")) or any(
+         re.search(r"(^|[\s;&|(])[\"']?\$\{?%s\}?[\"']?(\s|$)" % re.escape(n), t) for n in names)
+     chunks, lines, i = [], text.split("\n"), 0

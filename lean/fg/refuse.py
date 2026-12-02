@@ -631,20 +631,78 @@ def judge_command(text, cfg, cwd):
 
 GUARDED_TEXT = re.compile(r"\.git[/\\]+(hooks|config\b|foundationguard)|(~|\$HOME|\$\{HOME\}|USERPROFILE%?|home\(\)\W*)[/\\'\"\s,]*"
                           r"\.foundationguard|\.foundationguard[/\\]+kit|\.claude[/\\]+settings|\.gitconfig", re.I)
-CODE_WRITES = re.compile(r"open\([^),]*,\s*(mode\s*=\s*)?['\"][rbt]*[wax+][rwxabt+]*['\"]|\b(write\w*|copy\w*|move|rename|replace|unlink|remove|"
+CODE_WRITES = re.compile(r"open\([^),]*,\s*(mode\s*=\s*)?['\"][rbt]*[wax+][rwxabt+]*['\"]|\b(write\w*|copy\w*|move|rename|unlink|remove|"
                          r"rmtree|rmdir|symlink\w*|link|chmod|truncate|Set-Content|Add-Content|Out-File|Copy-Item|"
-                         r"Move-Item|Remove-Item|New-Item|appendFile\w*|rm\w*|cp|mv)\b|hookspath", re.I)
+                         r"Move-Item|Remove-Item|New-Item|appendFile\w*|rm\w*|cp|mv)\b|hookspath|"
+                         r"\bos\s*\.\s*replace\b|(?<![.\w])replace\s*\(|\.replace\s*\((?![^()]*,)", re.I)
 CODE_RUNNERS = re.compile(r"(^|[\s;&|(/\\\"'])(python3?|py|python\.exe|node|perl|ruby|pwsh|powershell)(\.exe)?[\"']?\s", re.I)
+
+
+RUNNER_VAR = re.compile(r"\b([A-Za-z_]\w*)=[\"']?[^\s;&|]*?(?:python3?|py|node|perl|ruby|pwsh|powershell)(?:\.exe)?"
+                        r"[\"']?(?=[\s;&|]|$)", re.I)
+
+
+def code_chunks(text, names=()):
+    """The code short programs on this line run: the line itself (python -c '...') with here-document bodies taken
+    out, the bodies fed to a program, and the code inside bodies a shell reads. A body written to a file is data."""
+    names = set(names) | set(RUNNER_VAR.findall(text))
+    runs = lambda t: bool(CODE_RUNNERS.search(t + " ")) or any(
+        re.search(r"(^|[\s;&|(])[\"']?\$\{?%s\}?[\"']?(\s|$)" % re.escape(n), t) for n in names)
+    chunks, lines, i = [], text.split("\n"), 0
+    stripped = strip_heredocs(text)
+    if runs(stripped):
+        chunks.append(stripped)
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        found = HEREDOC.findall(line)
+        for quote, tag in found:
+            body = []
+            while i < len(lines) and lines[i].strip() != tag:
+                body.append(lines[i])
+                i += 1
+            i += 1
+            body = "\n".join(body)
+            target = re.search(r">\s*[\"']?([^\s\"';|&<>]+)", line.split("<<")[0] + line.split("<<", 1)[-1][len(tag) + 2:])
+            ran = target and runs(stripped) and stripped.count(os.path.basename(target.group(1))) > 1
+            if fed_to_shell(line):
+                chunks += code_chunks(body, names)
+            elif runs(line) or ran:
+                chunks.append(body)
+            elif not quote:
+                for a, b in SUBST.findall(body):
+                    chunks += code_chunks(a or b, names)
+    return chunks
+
+
+def writes_guarded(code):
+    """True when a write in this code names a guarded place, itself or through a value that holds it
+    (p = '.git/hooks/pre-push'; open(p, 'w')). A guarded name in text the program only reads or prints is not a write."""
+    lines = [x for line in code.split("\n") for x in line.split(";")]
+    held, grew = set(), True
+    while grew:                                         # names that hold a guarded place, and names made from them
+        grew = False
+        for line in lines:
+            if GUARDED_TEXT.search(line) or any(re.search(r"\b%s\b" % re.escape(n), line) for n in held):
+                for n in re.findall(r"\b([A-Za-z_]\w*)\s*(?:=(?!=)|\bas\b)", line) + \
+                        re.findall(r"\bas\s+([A-Za-z_]\w*)", line):
+                    if n not in held:
+                        held.add(n)
+                        grew = True
+    for line in lines:
+        line = re.sub(r"\.(write|writelines|write_text|write_bytes)\s*\((?:[^()]|\([^()]*\))*\)", r".\1()", line)    # what is written isn't where
+        if CODE_WRITES.search(line) and (GUARDED_TEXT.search(line) or
+                                         any(re.search(r"\b%s\b" % re.escape(n), line) for n in held)):
+            return True
+    return False
 
 
 def judge_code(text):
     """A short program (python -c, node -e, a here-document fed to one) that writes into git's hooks or settings,
     the kit, or the AI tool's settings: the same places a shell write may not touch."""
-    if not CODE_RUNNERS.search(text):
-        return None
-    for chunk in [text] + heredocs(text)[1]:
+    for chunk in code_chunks(text):
         chunk = re.sub(r"(['\"])\s*\+\s*(['\"])", "", chunk)          # '.git' + '/hooks/pre-push' is one path
-        if GUARDED_TEXT.search(chunk) and CODE_WRITES.search(chunk) or re.search(r"core\.hookspath", chunk, re.I) and \
+        if writes_guarded(chunk) or re.search(r"core\.hookspath", chunk, re.I) and \
                 not re.search(r"--get|--list|--show-origin|\s-l\b", chunk):
             return "a program that writes git's hooks or settings, the kit, or the AI tool's settings changes what " \
                    "only the owner changes"

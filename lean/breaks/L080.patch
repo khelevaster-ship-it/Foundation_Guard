@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -700,7 +700,7 @@
+ def judge_code(text):
+     """A short program (python -c, node -e, a here-document fed to one) that writes into git's hooks or settings,
+     the kit, or the AI tool's settings: the same places a shell write may not touch."""
+-    for chunk in code_chunks(text):
++    for chunk in code_chunks(text) + [text]:
+         chunk = re.sub(r"(['\"])\s*\+\s*(['\"])", "", chunk)          # '.git' + '/hooks/pre-push' is one path
+         if writes_guarded(chunk) or re.search(r"core\.hookspath", chunk, re.I) and \
+                 not re.search(r"--get|--list|--show-origin|\s-l\b", chunk):

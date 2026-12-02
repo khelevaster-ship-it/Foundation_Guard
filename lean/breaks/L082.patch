@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -690,7 +690,7 @@
+                         held.add(n)
+                         grew = True
+     for line in lines:
+-        line = re.sub(r"\.(write|writelines|write_text|write_bytes)\s*\((?:[^()]|\([^()]*\))*\)", r".\1()", line)    # what is written isn't where
++        line = line or re.sub(r"\.(write|writelines|write_text|write_bytes)\s*\((?:[^()]|\([^()]*\))*\)", r".\1()", line)    # what is written isn't where
+         if CODE_WRITES.search(line) and (GUARDED_TEXT.search(line) or
+                                          any(re.search(r"\b%s\b" % re.escape(n), line) for n in held)):
+             return True
