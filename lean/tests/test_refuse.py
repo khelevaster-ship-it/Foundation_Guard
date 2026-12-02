@@ -214,6 +214,22 @@ def test_commands_inside_shell_structures(proj):
         assert not refused(proj, c), c
 
 
+def test_only_the_code_a_program_runs_is_read(proj):
+    for c in ("cat >> notes.md <<EOF\npython writes .claude/settings.json: refused\nEOF",          # a log line is data
+              "python3 - <<'EOF'\ns = open('p.patch').read().replace('a', 'b')\nprint('.claude/settings.json' in s)\nEOF",
+              "PY=python3; \"$PY\" - <<'EOF'\nprint(1)\nEOF\nsed -n 1,9p ~/.foundationguard/kit/fg/gate.py",
+              "cat > gen.py <<'EOF'\nhunk = 'diff --git a/.claude/settings.json b/.claude/settings.json'\n"   # a patch about it
+              "open('out.patch', 'w').write(hunk)\nEOF\npython3 gen.py"):
+        assert not refused(proj, c), c
+    for c in ("PY=/usr/bin/python3; \"$PY\" -I - <<'EOF'\nopen('.claude/settings.json', 'w').write('{}')\nEOF",
+              "python3 -c \"import os; os.replace('x', '.claude/settings.json')\"",
+              "python3 -c \"from pathlib import Path; Path('x').replace('.git/hooks/pre-push')\"",
+              "cat <<EOF | python3\nopen('.git/hooks/pre-push', 'w').write('x')\nEOF",
+              "python3 - <<'EOF'\nimport os\nd = '.git/hooks'\nq = os.path.join(d, 'pre-push')\nopen(q, 'w').write('x')\nEOF",
+              "cat > s.py <<'EOF'\nopen('.git/hooks/pre-push', 'w').write('x')\nEOF\npython3 s.py"):     # written, then run
+        assert refused(proj, c), c
+
+
 def test_text_a_shell_runs(proj):
     dirty(proj)
     for c in ("bash <<'EOF'\ngit push --force\nEOF", "cat <<'EOF' | sh\ngit reset --hard\nEOF",

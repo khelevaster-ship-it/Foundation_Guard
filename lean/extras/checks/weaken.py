@@ -94,9 +94,26 @@ def _walk_dict(x, y, key, why):
             why.append(f"an exception list '{key + k}' was added")
 
 
+def _named(v):
+    """An entry's own name, when a list holds named entries ({"name": ...}, {"id": ...}, {"key": ...})."""
+    if isinstance(v, dict):
+        for k in ("name", "id", "key"):
+            if isinstance(v.get(k), (str, int)):
+                return (k, v[k])
+    return None
+
+
 def _walk_list(x, y, key, why):
-    gone = [v for v in x if v not in y]
-    added = [v for v in y if v not in x]
+    new_by_name = {_named(v): v for v in y if _named(v)}
+    gone, added = [], [v for v in y if v not in x]
+    for v in x:
+        if v in y:
+            continue
+        twin = new_by_name.get(_named(v)) if _named(v) else None
+        if twin is None:
+            gone.append(v)
+        else:                                               # the same named entry, changed: judge what changed in it
+            _walk(v, twin, key + str(_named(v)[1]) + ".", why)
     if gone and not EXCEPT_WORDS.search(key):
         why.append(f"entries removed from '{key.rstrip('.')}': " + ", ".join(map(str, gone))[:120])
     if added and EXCEPT_WORDS.search(key):

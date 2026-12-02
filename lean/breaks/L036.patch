@@ -1,6 +1,6 @@
 --- a/fg/note.py
 +++ b/fg/note.py
-@@ -137,7 +137,7 @@
+@@ -141,7 +141,7 @@
          body = "## FoundationGuard's note (counted by the kit, not written by the helper)\n\n" + body
      print(body)
      os.makedirs(cfg["_home"], exist_ok=True)

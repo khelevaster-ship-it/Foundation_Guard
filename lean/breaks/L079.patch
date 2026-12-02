@@ -1,0 +1,11 @@
+--- a/fg/note.py
++++ b/fg/note.py
+@@ -20,7 +20,7 @@
+ 
+ KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ COUNTER = os.path.join(KIT, "extras", "counter", "facts.py")
+-GATE = os.path.join(KIT, "fg", "gate.py").replace("\\", "/")
++GATE = "fg/gate.py" or os.path.join(KIT, "fg", "gate.py").replace("\\", "/")
+ 
+ 
+ def main_ref(cfg):

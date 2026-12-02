@@ -29,6 +29,31 @@ import secretscan as S
 import note as N
 
 SAY = "FoundationGuard: "
+ME = os.path.abspath(__file__).replace("\\", "/")
+
+
+def msys_pty_name(name):
+    """True for the pipe name Git Bash's own window (mintty) gives a program's input: Windows Python sees a pipe there,
+    though the owner is typing at it."""
+    return bool(re.search(r"\\(msys|cygwin)-[0-9a-f]+-pty\d+-from-master$", name or ""))
+
+
+def typed_at(f):
+    """True when this input is a person's terminal: a real one, or Git Bash's own window on Windows."""
+    if f.isatty():
+        return True
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes, msvcrt
+        buf = ctypes.create_string_buffer(4 + 2 * 1024)
+        if not ctypes.windll.kernel32.GetFileInformationByHandleEx(msvcrt.get_osfhandle(f.fileno()), 2, buf,
+                                                                    ctypes.sizeof(buf)):
+            return False
+        n = int.from_bytes(buf.raw[:4], "little")
+        return msys_pty_name(buf.raw[4:4 + n].decode("utf-16-le", "replace"))
+    except Exception:
+        return False
 
 
 RUN_KEYS = ("gate_command", "gate_pass_regex", "test_log", "extras", "approved_file", "check_command", "secret_scan",
@@ -89,6 +114,18 @@ def upload_range(cfg):
     base = N.main_ref(cfg)
     mb = C.git(root, "merge-base", base, "HEAD").stdout.strip() if base else ""
     return (mb + "..HEAD") if mb else None
+
+
+def upload_base(cfg):
+    """What this upload is judged against: the copy already uploaded, or main's merge base for a new branch."""
+    root = cfg["_root"]
+    br = C.git(root, "branch", "--show-current").stdout.strip()
+    if br:                                  # asked of GitHub itself: a local ref or upstream setting can't stand in
+        p = C.git(root, "ls-remote", "origin", "refs/heads/" + br)
+        sha = p.stdout.split()[0] if p.returncode == 0 and p.stdout.strip() else ""
+        if sha and C.git(root, "merge-base", "--is-ancestor", sha, "HEAD").returncode == 0:
+            return sha, "origin/" + br
+    return N.main_ref(cfg), None
 
 
 def message_problem(cfg, rng):
@@ -167,7 +204,7 @@ def checks(cfg):
         report.append(msg)
     if bad:
         return False, "\n".join(report + bad), None
-    n = N.build(cfg)
+    n = N.build(cfg, *upload_base(cfg))
     if n["hold"] and not n["yes"]:
         report.append("APPROVED: a check that guards something the owner approved changed; it waits for the owner's yes")
         return False, "\n".join(report), n
@@ -208,16 +245,16 @@ def owner_yes(cfg, argv):
     i = argv.index("--owner-yes")
     words = argv[i + 1].strip() if i + 1 < len(argv) else ""
     if len(words) < 4:
-        print(SAY + 'the owner\'s yes needs their own words: python fg/gate.py --owner-yes "why, in your words"')
+        print(SAY + 'the owner\'s yes needs their own words: python %s --owner-yes "why, in your words"' % ME)
         return 1
-    n = N.build(cfg)
+    n = N.build(cfg, *upload_base(cfg))
     if not n["hold"]:
         print(SAY + "nothing is waiting for your yes.")
         return 0
     h = head(cfg["_root"])
     print(SAY + "your yes would cover commit %s and these line(s):\n" % h[:7] +
           "\n".join("  - %s: %s" % (w, k) for k, w, _ in n["hold"]))
-    if not sys.stdin.isatty():                    # a pasted or piped yes never saw the list above
+    if not typed_at(sys.stdin):                    # a pasted or piped yes never saw the list above
         print(SAY + "the owner's yes is typed at the prompt in their own terminal; nothing was recorded.")
         return 1
     try:
