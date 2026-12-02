@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -254,7 +254,7 @@
+@@ -264,7 +264,7 @@
      h = head(cfg["_root"])
      print(SAY + "your yes would cover commit %s and these line(s):\n" % h[:7] +
            "\n".join("  - %s: %s" % (w, k) for k, w, _ in n["hold"]))

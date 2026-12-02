@@ -18,6 +18,7 @@ PLAN = '"ok go ahead and start plan v2" (owner, 1 Dec 2026): refuse what can\'t 
 PARTB = 'Part B of the lean plan (owner: "Yes start b now", 1 Dec 2026): the full kit\'s scripted attempts'
 
 FUZZ = 'Outside review 1\'s generated-variant tester (owner, 1 Dec 2026: "Ok go ahead and build it and test")'
+ATTACK = 'An outside reader\'s attack list on the public post, relayed by the owner 2 Dec 2026 ("yes go ahead if they are real holes")'
 FIRSTRUN = 'The first live run on the owner\'s PC, 1 Dec 2026 (the trial the owner chose: "Yes, try it for a week")'
 REREVIEW = 'Outside re-review of the merged fixes, relayed by the owner 1 Dec 2026 18:22 UTC'
 REVIEW = 'Outside reviews 2 and 3 of the lean core, relayed by the owner 1 Dec 2026 ("3 critiques coming")'
@@ -245,6 +246,18 @@ ROWS = [
      '        line = re.sub(r"\\.(write|writelines|write_text|write_bytes)', '        line = line or re.sub(r"\\.(write|writelines|write_text|write_bytes)'),
     ("L083", "A script written and run on the same line is read as a program", FIRSTRUN,
      "test_only_the_code_a_program_runs_is_read", "fg/refuse.py", "            elif runs(line) or ran:", "            elif runs(line):"),
+    ("L084", "A work-losing step left running in the background is refused even when there is nothing to lose yet",
+     ATTACK, "test_a_discard_left_running_in_the_background_is_refused_even_when_clean", "fg/refuse.py",
+     "    if LATER[0]:\n        return True", "    if False:\n        return True"),
+    ("L085", "Files that aren't in the commit and aren't ignored stop the gate: a test could read them", ATTACK,
+     "test_untracked_files_that_could_change_the_tests_stop_the_gate", "fg/gate.py",
+     '    loose = untracked(cfg["_root"])', '    loose = []'),
+    ("L086", "Git's own ignore list for the folder (.git/info/exclude) is the owner's: it could hide a file from the gate",
+     ATTACK, "test_kit_and_settings_are_the_owners", "fg/refuse.py",
+     'norm(os.path.join(root, ".git/info")),', ''),
+    ("L087", "The docs check counts a file as real only when git has it, as a clean copy of the commit would", FIRSTRUN,
+     "test_a_doc_naming_a_file_git_doesnt_have_fails_as_it_would_in_a_clean_copy", "extras/checks/docs.py",
+     "        repo = {p: t for p, t in repo.items() if p not in loose}", "        repo = dict(repo)"),
     ("L067", "Setup stops when GitHub's lock on main is off (a pull request, no forced uploads, no deleting); a branch "
              "that isn't on GitHub is skipped", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),

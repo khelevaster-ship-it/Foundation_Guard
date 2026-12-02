@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -419,7 +419,7 @@
+@@ -433,7 +433,7 @@
              "api.github.com" in j and re.search(r"(-\w*X|--request|-Method)\s*['\"]?(PUT|POST|PATCH|DELETE)", j, re.I) and \
              (SETTINGS.search(j) or REF_WRITES.search(j)):
          return "changing GitHub's protection, rulesets, people, keys or branches by a raw web call is the owner's call"

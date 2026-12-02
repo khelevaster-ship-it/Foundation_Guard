@@ -1,0 +1,11 @@
+--- a/extras/checks/docs.py
++++ b/extras/checks/docs.py
+@@ -140,7 +140,7 @@
+ class _TruthCtx:
+     def __init__(self, repo, switch_pattern, branches, ignored):
+         loose = getattr(repo, "untracked", frozenset())
+-        repo = {p: t for p, t in repo.items() if p not in loose}           # what a clean copy of the commit holds
++        repo = dict(repo)           # what a clean copy of the commit holds
+         self.repo, self.branches, self.ignored = repo, branches, ignored
+         self.code = code_files(repo)
+         self.sw = re.compile(switch_pattern) if switch_pattern else None

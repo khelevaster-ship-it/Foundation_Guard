@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -517,7 +517,7 @@
+@@ -532,7 +532,7 @@
      for a in targets:
          a = whole_of(a, cwd)
          p = norm(a if os.path.isabs(a) or re.match(r"^/[a-zA-Z]?(/|$)", a) else os.path.join(cwd, a))
