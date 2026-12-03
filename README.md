@@ -17,7 +17,7 @@
 > [!TIP]
 > **New: [FoundationGuard lean](lean/README.md)**, a much smaller kit (about a tenth of the size) that asks the owner
 > almost nothing: it refuses what can't be undone, uploads only tested work, and shows weakened checks in a plain note
-> at merge. It is new and on trial on a real project; the full kit below is unchanged.
+> at merge. It is new and on trial on a real project; the full kit below is unchanged. [Watch the 45-second demo](lean/docs/media/foundationguard_lean_demo.mp4).
 
 ## See it stop something
 
