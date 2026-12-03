@@ -56,7 +56,7 @@ def count(cfg, base, head="HEAD"):
         out = json.loads(p.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
         return {"found": [["possible", "the counter could not run", (p.stderr or p.stdout)[-200:]]],
-                "line": "Held: the counter could not run, so the kit can't say what changed in the checks.",
+                "line": "For your review: the counter could not run, so the kit can't say what changed in the checks.",
                 "facts": "", "rings": True, "counter": True}
     out["counter"] = True
     return out
