@@ -55,3 +55,75 @@ def test_a_doc_naming_a_file_git_doesnt_have_fails_as_it_would_in_a_clean_copy(t
     assert D.truth(D.read_repo(str(tmp_path)), ["Docs/notes.md"]) == []
     (tmp_path / "Docs" / "new.md").write_text("See `Tools/gone.json`.\n")  # a new doc not added yet is still read
     assert [w[2] for w in D.truth(D.read_repo(str(tmp_path)), ["Docs/new.md"])] == ["Tools/gone.json"]
+
+
+UNREAL_OLD = '''IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSeaDrawsTodayTest, "Game.SeaDrawsToday", F)
+bool FSeaDrawsTodayTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("sea draws"), Draws());
+	return true;
+}
+'''
+UNREAL_NEW = UNREAL_OLD + '''
+namespace Helpers
+{
+	int32 Held(const FString& F)
+	{
+		if (F.IsEmpty())
+		{
+			return 0;
+		}
+		return 1;
+	}
+
+	bool Baked(FAutomationTestBase& Test)
+	{
+		Test.AddError(TEXT("the test bake isn't held"));
+		return false;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLandClearsTest, "Game.LandClears", F)
+bool FLandClearsTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("cleared"), Helpers::Held(TEXT("x")), 1);
+	return true;
+}
+'''
+CORE_OLD = "GODCORE_TEST(Ground, Clear, StaysCleared)\n{\n    EXPECT_EQ(Clear(1), 0);\n}\n"
+CORE_NEW = CORE_OLD + "GODCORE_TEST(Ground, Clear, SameBytes)\n{\n    EXPECT_EQ(Clear(2), 0);\n}\n"
+
+
+def counter_on(tmp_path, files_old, files_new):
+    import subprocess
+    g = lambda *a: subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
+    g("init", "-q", "-b", "main")
+    g("config", "user.email", "t@example.invalid")
+    g("config", "user.name", "t")
+    (tmp_path / "foundationguard.json").write_text(json.dumps({"gate_command": "true"}))
+    for files in (files_old, files_new):
+        for p, t in files.items():
+            (tmp_path / p).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / p).write_text(t)
+        g("add", "-A")
+        g("commit", "-q", "-m", "x")
+    p = subprocess.run([sys.executable, os.path.join(LEAN, "extras", "counter", "facts.py"), "--root", str(tmp_path),
+                        "--base", "HEAD~1", "--head", "HEAD", "--json"], cwd=tmp_path, capture_output=True, text=True)
+    return json.loads(p.stdout.strip().splitlines()[-1])["found"]
+
+
+def test_tests_added_in_an_upload_are_not_counted_as_removed_or_turned_off(tmp_path):
+    """The first live run: an upload that only added C++ tests was told it removed 4 checks and turned 1 off. Unreal
+    writes each test's name twice (taken for a second test replacing the first), three-part GODCORE_TEST names were
+    cut to two (so three new tests looked like one name written three times), and helper code after a file's last test
+    was read as part of that test (its returns looked like an early return)."""
+    t = "Source/Tests/SeaTests.cpp"
+    c = "Source/Core/Tests/ClearTests.cpp"
+    assert counter_on(tmp_path, {t: UNREAL_OLD, c: CORE_OLD}, {t: UNREAL_NEW, c: CORE_NEW}) == []
+
+
+def test_a_test_written_again_under_the_same_name_is_still_counted(tmp_path):
+    t = "Source/Tests/SeaTests.cpp"
+    shadow = UNREAL_OLD + UNREAL_OLD.replace('TestTrue(TEXT("sea draws"), Draws());', "")
+    found = counter_on(tmp_path, {t: UNREAL_OLD}, {t: shadow})
+    assert any(k == "removed" and "second test with the same name" in e for k, _, e in found), found

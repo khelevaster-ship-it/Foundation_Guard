@@ -89,13 +89,24 @@ def tests_in(text, path):
     """{name: [body lines]} for each test in a file, in the order they appear."""
     lines = W._lines(text)
     py = path.endswith((".py", ".gd"))
-    out, name, start, body, lead = {}, None, 0, [], []
+    braces = path.lower().endswith(BRACE_FILES) and not BREAK("facts_brace_end")
+    out, name, start, body, lead, depth, opened = {}, None, 0, [], [], 0, False
     for l in lines:
         head = AD.TEST_HEAD.match(l) or W.TEST_START.match(l)
         if head and not (py and name and _indent(l) > start):
             if name:
                 _put(out, name, body)
             name, start, body, lead = _name(l), _indent(l), lead + [l], []
+            depth, opened = _brace_step(l, 0)
+            if braces and opened and depth <= 0:          # a one-line test: { ... } on the head line
+                _put(out, name, body); name = None
+            continue
+        if name and braces:                               # C++, C#, JS, Go...: the test ends where its braces close, so
+            body.append(l)                                # helper code after the last test isn't read as part of it
+            depth, now = _brace_step(l, depth)
+            opened = opened or now
+            if opened and depth <= 0:
+                _put(out, name, body); name = None
             continue
         if py and l.lstrip().startswith("@") and (not name or _indent(l) <= start):
             if name:                                    # a decorator belongs to the test below it
@@ -110,6 +121,17 @@ def tests_in(text, path):
     if name:
         _put(out, name, body)
     return out
+
+
+BRACE_FILES = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".cs", ".java", ".js", ".jsx", ".mjs", ".ts", ".tsx",
+               ".go", ".rs", ".kt", ".swift", ".m", ".mm", ".php", ".scala", ".dart")
+STRINGS = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`[^`]*`|//.*$')
+
+
+def _brace_step(l, depth):
+    """(depth after this line, whether it opened a brace), strings and // comments left out."""
+    t = STRINGS.sub("", l)
+    return depth + t.count("{") - t.count("}"), "{" in t
 
 
 def _put(out, name, body):
@@ -537,7 +559,8 @@ def count(root, base, head, cfg=None):
             if not BREAK("facts_shadowed"):
                 heads = lambda t: [_name(l) for l in W._lines(t) if AD.TEST_HEAD.match(l) or W.TEST_START.match(l)]
                 ho, hn = heads(ot), heads(nt)
-                for nm in sorted({x for x in hn if hn.count(x) > max(1, ho.count(x))}):
+                for nm in sorted({x for x in hn if ho.count(x) and hn.count(x) > ho.count(x)}):   # an old test now
+                                                  # shadowed; Unreal writes each test's name twice (IMPLEMENT_ and RunTest)
                     found.append(("removed", plain(nm), "a second test with the same name now replaces it"))
             for name, ob in old.items():
                 words = plain(name)
@@ -633,7 +656,7 @@ def screen(found, files, head=""):
              if any(k == kind for k, _, _ in held)]
     if locks:
         parts.append(f"changes the kit's own lock ({len(locks)} file{'s' if len(locks) != 1 else ''})")
-    line = ("Held: this change " + ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1] + ".")[:160]
+    line = ("For your review: this change " + ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1] + ".")[:160]
     items = [sentence(*f) for f in held[:6]]
     if len(held) > 6:
         items.append(f"and {len(held) - 6} more: this is a big change to your safety checks.")

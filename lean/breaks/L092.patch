@@ -1,0 +1,11 @@
+--- a/extras/counter/adds.py
++++ b/extras/counter/adds.py
+@@ -33,7 +33,7 @@
+ NOT_TEST = re.compile(r"(?i)(?:^|/)(?:conftest\.py|__init__\.py|setup\.py|[^/]*\.build\.cs|[^/]*\.target\.cs)$")
+ TEST_HEAD = re.compile(r"""^\s*(?:(?:async\s+)?def\s+(test\w*)|func\s+(test\w*)|class\s+(Test\w*)|
+                             (?:public\s+|private\s+|static\s+|async\s+)*(?:void|Task|IEnumerator)\s+(\w+)\s*\(|
+-                            """ + ("" if BREAK("tests_own_macros") else "(?:[A-Z][A-Z0-9]*_)*") + r"""TEST(?:_F|_P)?\s*\(\s*(\w+\s*,\s*\w+(?:\s*,\s*\w+)?)|IMPLEMENT_\w*AUTOMATION_TEST\s*\(\s*(\w+)|
++                            """ + ("" if BREAK("tests_own_macros") else "(?:[A-Z][A-Z0-9]*_)*") + r"""TEST(?:_F|_P)?\s*\(\s*(\w+\s*,\s*\w+)|IMPLEMENT_\w*AUTOMATION_TEST\s*\(\s*(\w+)|
+                             bool\s+(F\w+)::RunTest|(?:it|test|describe)\s*\(\s*['"`]([^'"`]+))""", re.X)
+ HELPER = re.compile(r"^\s*(?:(?:async\s+)?def|func|function|class)\s+(\w+)")
+ FRAME = re.compile(r"""^\s*(?:$|\#(?!\s*(?:define|undef|if|pragma))|//|/\*|\*|@|\[\w+|[\]\)\}]+\s*[;,]?\s*$|\{\s*$)""", re.X)

@@ -1,0 +1,11 @@
+--- a/extras/counter/facts.py
++++ b/extras/counter/facts.py
+@@ -89,7 +89,7 @@
+     """{name: [body lines]} for each test in a file, in the order they appear."""
+     lines = W._lines(text)
+     py = path.endswith((".py", ".gd"))
+-    braces = path.lower().endswith(BRACE_FILES) and not BREAK("facts_brace_end")
++    braces = False
+     out, name, start, body, lead, depth, opened = {}, None, 0, [], [], 0, False
+     for l in lines:
+         head = AD.TEST_HEAD.match(l) or W.TEST_START.match(l)

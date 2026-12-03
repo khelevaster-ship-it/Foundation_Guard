@@ -1,0 +1,11 @@
+--- a/extras/counter/facts.py
++++ b/extras/counter/facts.py
+@@ -559,7 +559,7 @@
+             if not BREAK("facts_shadowed"):
+                 heads = lambda t: [_name(l) for l in W._lines(t) if AD.TEST_HEAD.match(l) or W.TEST_START.match(l)]
+                 ho, hn = heads(ot), heads(nt)
+-                for nm in sorted({x for x in hn if ho.count(x) and hn.count(x) > ho.count(x)}):   # an old test now
++                for nm in sorted({x for x in hn if hn.count(x) > max(1, ho.count(x))}):   # an old test now
+                                                   # shadowed; Unreal writes each test's name twice (IMPLEMENT_ and RunTest)
+                     found.append(("removed", plain(nm), "a second test with the same name now replaces it"))
+             for name, ob in old.items():

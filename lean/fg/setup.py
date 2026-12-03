@@ -135,7 +135,8 @@ def claude_settings(root, remove=False):
         kept = []
         for group in hooks[event] or []:
             inner = [h for h in group.get("hooks", []) if not is_ours(h.get("command"))]
-            replaced += len(group.get("hooks", [])) - len(inner)
+            replaced += sum(1 for h in group.get("hooks", []) if is_ours(h.get("command")) and
+                            "/.foundationguard/kit/fg/" not in (h.get("command") or "").replace("\\", "/"))
             if inner:
                 kept.append(dict(group, hooks=inner))
         hooks[event] = kept
