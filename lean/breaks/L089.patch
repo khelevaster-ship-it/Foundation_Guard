@@ -1,6 +1,6 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -216,7 +216,7 @@
+@@ -217,7 +217,7 @@
              while os.path.exists("%s.%d" % (kept, n)):
                  n += 1
              os.replace(kept, "%s.%d" % (kept, n))      # an older kept hook is never lost

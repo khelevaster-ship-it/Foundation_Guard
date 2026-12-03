@@ -1,6 +1,6 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -311,7 +311,7 @@
+@@ -312,7 +312,7 @@
      import config as C
      cfg = C.load(root)
      lock = github_lock(root, cfg.get("protected_branches") or ["main"])

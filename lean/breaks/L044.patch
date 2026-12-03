@@ -1,6 +1,6 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -306,7 +306,7 @@
+@@ -307,7 +307,7 @@
      install_copy()
      write_config(root)
      if "--strict" in argv or "--no-strict" in argv:
