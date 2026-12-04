@@ -131,6 +131,20 @@ def program_strings(code):
     return out
 
 
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?([^\n]*)\n(.*?)\n\1\b", re.S)
+TARGET = re.compile(r">>?\s*['\"]?([^\s'\";&|<>]+)")
+
+
+def _base(path):
+    return re.split(r"[\\/]", path.strip("'\""))[-1].lower()
+
+
+def _target(redirect):
+    """The file a line's text is written to (cat > FILE, tee FILE), or None when it isn't written to a file."""
+    m = TARGET.search(redirect) or re.search(r"\btee\s+(?:-a\s+)?['\"]?([^\s'\";&|<>]+)", redirect)
+    return m.group(1) if m else None
+
+
 def readings(text, depth=0):
     """Other ways to read this line, each a command line for the refuse list to judge."""
     out = []
@@ -141,8 +155,15 @@ def readings(text, depth=0):
             inner = unquote(m.group(1))
             out += [inner] + readings(inner, depth + 1)
     if RUNS_FILE.search(t):                                   # a script written on this line and run: read what it says
-        out += [body for _, body in re.findall(r"<<-?\s*['\"]?(\w+)['\"]?\n(.*?)\n\1\b", t, re.S)]
-        out += [unquote(m.group(1)).replace("\\n", "\n") for m in WRITTEN.finditer(t)]
+        run = {_base(f) for m in RUNS_FILE.finditer(t) for f in re.findall(r"\S+\.(?:sh|bash|py|js|pl)\b", m.group(0))}
+        for m in HEREDOC.finditer(t):                         # only a body written to the file that is run (a note
+            target = _target(t[t.rfind("\n", 0, m.start()) + 1:m.start()] + " " + m.group(2))  # appended to
+            if target is None or _base(target) in run:        # a .md file holds only words)
+                out.append(m.group(3))
+        for m in WRITTEN.finditer(t):
+            target = _target(t[m.end() - 2:t.find("\n", m.end()) if "\n" in t[m.end():] else len(t)])
+            if target is None or _base(target) in run:
+                out.append(unquote(m.group(1)).replace("\\n", "\n"))
     for m in XARGS.finditer(t):                               # echo --hard | xargs git reset
         out.append(m.group(3).strip() + " " + m.group(2))
     if t != text:

@@ -1,6 +1,6 @@
 --- a/extras/strict/reader.py
 +++ b/extras/strict/reader.py
-@@ -147,7 +147,7 @@
+@@ -168,7 +168,7 @@
          out.append(m.group(3).strip() + " " + m.group(2))
      if t != text:
          out.append(t)
