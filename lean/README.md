@@ -1,5 +1,9 @@
 # FoundationGuard lean
 
+[![The 45-second demo: the kit refuses a force push and a background discard, holds a weakened test for the owner's yes, and refuses a push of untested code](docs/media/demo_poster.png)](docs/media/foundationguard_lean_demo.mp4)
+
+*The 45-second demo (click to play). FoundationGuard's words are its real output; the helper's lines are acted.*
+
 A small guard for AI coding helpers, for an owner who doesn't read code. It does three jobs and asks almost nothing:
 
 1. **It refuses what can't be undone** on the computer: throwing away work not yet saved, forced or deleting uploads,
