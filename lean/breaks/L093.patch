@@ -1,0 +1,11 @@
+--- a/extras/strict/reader.py
++++ b/extras/strict/reader.py
+@@ -158,7 +158,7 @@
+         run = {_base(f) for m in RUNS_FILE.finditer(t) for f in re.findall(r"\S+\.(?:sh|bash|py|js|pl)\b", m.group(0))}
+         for m in HEREDOC.finditer(t):                         # only a body written to the file that is run (a note
+             target = _target(t[t.rfind("\n", 0, m.start()) + 1:m.start()] + " " + m.group(2))  # appended to
+-            if target is None or _base(target) in run:        # a .md file holds only words)
++            if True:        # a .md file holds only words)
+                 out.append(m.group(3))
+         for m in WRITTEN.finditer(t):
+             target = _target(t[m.end() - 2:t.find("\n", m.end()) if "\n" in t[m.end():] else len(t)])

@@ -1,6 +1,6 @@
 --- a/extras/strict/reader.py
 +++ b/extras/strict/reader.py
-@@ -166,7 +166,7 @@
+@@ -187,7 +187,7 @@
      for name, val in ALIAS.findall(t):
          for call in re.finditer(r"(?:^|[;&|]\s*)%s\b([^;&|\n]*)" % re.escape(name), t):
              out.append(unquote(val) + call.group(1))

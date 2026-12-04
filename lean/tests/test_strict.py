@@ -111,3 +111,19 @@ def test_wrapped_values_xargs_and_scripts_on_the_line(proj):
         assert not refused(proj, c, strict=False), c     # the core alone reads only plain spellings
     for c in ("echo a.txt | xargs cat", "printf '%s\\n' 'echo hi' > ../s.sh && bash ../s.sh", "bash -c 'G=git; $G status'"):
         assert not refused(proj, c), c
+
+
+def test_a_note_written_beside_a_script_run_is_only_words(proj):
+    """The first live run: two notes appended with here-documents and a check script run on the same line. Strict
+    read every here-document as the script, so a note line starting "format 27" (a save-file version) was taken for
+    formatting a drive. Only text written to the file the line runs is read as commands."""
+    notes = ("cat >> Docs/9s.md <<'EOF'\n- The format bump waits.\nformat 27 stays on D: until then.\nEOF\n"
+             "cat >> Saved/owed.md <<'EOF'\n- a launch owed\nEOF\n"
+             "python -I Tools/check_read_first.py D:/Work | tail -1")
+    assert not refused(proj, notes)
+    for c in ("cat > s.sh <<'EOF'\ngit push --force origin main\nEOF\nbash s.sh",
+              "cat <<'EOF' | tee ./s.sh\ngit push --force origin main\nEOF\nbash s.sh",
+              "bash s.sh <<'EOF'\nx\nEOF\ncat <<'EOF'\ngit push --force origin main\nEOF",
+              "printf 'git push --force origin main' > s.sh; bash s.sh"):
+        assert refused(proj, c), c
+    assert not refused(proj, "printf 'format 27' > notes.md; bash s.sh")

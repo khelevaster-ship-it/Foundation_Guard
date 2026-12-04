@@ -657,6 +657,23 @@ RUNNER_VAR = re.compile(r"\b([A-Za-z_]\w*)=[\"']?[^\s;&|]*?(?:python3?|py|node|p
                         r"[\"']?(?=[\s;&|]|$)", re.I)
 
 
+def shell_parts(t):
+    """A shell line cut at |, ;, & and new lines that aren't inside quotes."""
+    out, cur, q = [], [], None
+    for ch in t:
+        if q:
+            q = None if ch == q else q
+        elif ch in "'\"":
+            q = ch
+        elif ch in "|;&\n":
+            out.append("".join(cur))
+            cur = []
+            continue
+        cur.append(ch)
+    out.append("".join(cur))
+    return [x for x in out if x.strip()]
+
+
 def code_chunks(text, names=()):
     """The code short programs on this line run: the line itself (python -c '...') with here-document bodies taken
     out, the bodies fed to a program, and the code inside bodies a shell reads. A body written to a file is data."""
@@ -665,8 +682,10 @@ def code_chunks(text, names=()):
         re.search(r"(^|[\s;&|(])[\"']?\$\{?%s\}?[\"']?(\s|$)" % re.escape(n), t) for n in names)
     chunks, lines, i = [], text.split("\n"), 0
     stripped = strip_heredocs(text)
-    if runs(stripped):
-        chunks.append(stripped)
+    if runs(stripped):                                # only the parts of the line that run a program, and the values
+        keep = [s for s in shell_parts(stripped)       # they read: a grep pattern after a pipe is only words
+                if runs(s) or re.match(r"\s*(export\s+)?[A-Za-z_]\w*=", s)]
+        chunks.append("\n".join(keep))
     while i < len(lines):
         line = lines[i]
         i += 1

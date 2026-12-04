@@ -414,3 +414,15 @@ def test_one_shot_aliases_and_long_delete_flags(proj):
 def test_the_status_line_is_not_an_install(proj):
     assert not refused(proj, "python ~/.foundationguard/kit/fg/setup.py --status")
     assert refused(proj, "python ~/.foundationguard/kit/fg/setup.py")
+
+
+def test_words_after_a_pipe_are_not_the_programs_code(proj):
+    """The first live run: running the kit's own check from its installed copy, piped to grep -E "FAIL|COPY|copy",
+    was refused as a program writing the kit. The grep pattern is only words; only the parts of the line that run a
+    program (and the values they read) are its code."""
+    kit = os.path.join(os.path.expanduser("~"), ".foundationguard", "kit", "extras", "checks", "structure.py").replace("\\", "/")
+    assert not refused(proj, 'python3 -I %s 2>&1 | grep -E "FAIL|COPY|copy|remove" | head -20' % kit)
+    for c in ("python3 -c \"open('.git/hooks/pre-push', 'w').write('x')\" | cat",
+              "p=.git/hooks/pre-push; python3 -c \"import sys; open(sys.argv[1], 'w')\" $p",
+              "P=.claude/settings.json; echo hi | python3 -c \"open('$P', 'w').write('x')\""):
+        assert refused(proj, c), c

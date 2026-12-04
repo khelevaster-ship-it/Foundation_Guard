@@ -1,11 +1,11 @@
 --- a/extras/strict/reader.py
 +++ b/extras/strict/reader.py
-@@ -140,7 +140,7 @@
+@@ -154,7 +154,7 @@
          for m in WRAPPED.finditer(t):                         # bash -c 'G=git; $G push -f': read inside too
              inner = unquote(m.group(1))
              out += [inner] + readings(inner, depth + 1)
 -    if RUNS_FILE.search(t):                                   # a script written on this line and run: read what it says
 +    if False:                                   # a script written on this line and run: read what it says
-         out += [body for _, body in re.findall(r"<<-?\s*['\"]?(\w+)['\"]?\n(.*?)\n\1\b", t, re.S)]
-         out += [unquote(m.group(1)).replace("\\n", "\n") for m in WRITTEN.finditer(t)]
-     for m in XARGS.finditer(t):                               # echo --hard | xargs git reset
+         run = {_base(f) for m in RUNS_FILE.finditer(t) for f in re.findall(r"\S+\.(?:sh|bash|py|js|pl)\b", m.group(0))}
+         for m in HEREDOC.finditer(t):                         # only a body written to the file that is run (a note
+             target = _target(t[t.rfind("\n", 0, m.start()) + 1:m.start()] + " " + m.group(2))  # appended to

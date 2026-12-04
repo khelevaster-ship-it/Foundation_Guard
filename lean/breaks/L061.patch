@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -738,7 +738,7 @@
+@@ -757,7 +757,7 @@
  
  def judge_line(text, cfg, cwd):
      cwd = cwd_after_cds(text, cwd)

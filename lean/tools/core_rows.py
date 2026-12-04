@@ -273,6 +273,12 @@ ROWS = [
     ("L092", "Three-part test names (SUITE_TEST(Suite, Group, Name)) keep their last part, so each test is its own",
      FIRSTRUN, "test_tests_added_in_an_upload_are_not_counted_as_removed_or_turned_off", "extras/counter/adds.py",
      r"(\w+\s*,\s*\w+(?:\s*,\s*\w+)?)|", r"(\w+\s*,\s*\w+)|"),
+    ("L093", "Strict reads only a here-document written to the script the line runs, so a note appended beside it is only words",
+     FIRSTRUN, "test_a_note_written_beside_a_script_run_is_only_words", "extras/strict/reader.py",
+     "            if target is None or _base(target) in run:        # a .md file", "            if True:        # a .md file"),
+    ("L094", "Only the parts of a shell line that run a program are read as its code: a grep pattern after a pipe is only words",
+     FIRSTRUN, "test_words_after_a_pipe_are_not_the_programs_code", "fg/refuse.py",
+     '        chunks.append("\\n".join(keep))', "        chunks.append(stripped)"),
     ("L067", "Setup stops when GitHub's lock on main is off (a pull request, no forced uploads, no deleting); a branch "
              "that isn't on GitHub is skipped", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),
