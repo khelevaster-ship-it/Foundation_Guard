@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -682,7 +682,7 @@
+@@ -701,7 +701,7 @@
              ran = target and runs(stripped) and stripped.count(os.path.basename(target.group(1))) > 1
              if fed_to_shell(line):
                  chunks += code_chunks(body, names)
