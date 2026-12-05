@@ -8190,3 +8190,48 @@ def test_a_floor_a_script_raised_is_kept_and_a_lowered_one_put_back(tmp_path):
             assert f.read_text() == "768\n", "PROOF: a floor a script raised was put back: " + str((said, out))
         else:
             assert f.read_text() == "768\n", (said, out, f.read_text())      # lowered: put back to the raised floor
+
+
+def test_a_test_never_committed_moves_out_of_the_guarded_folders_freely(tmp_path):
+    # F593 (the game's PC, 30 Nov): a new test written with Write and never committed was moved with mv to Docs/Drafts,
+    # outside every guard path. The guard before the step let it go (F214), but the check after it put the file back,
+    # because its new place wasn't a guarded file, so it wasn't seen as a move
+    r = repo(tmp_path, extra={"guard_paths": ["Source/**"]})
+    _write(r, {"Source/Game.cpp": "int a = 1;\n"}); _commit(r)
+    rel = "Source/Private/Tests/LightCoreTests.cpp"
+    body = 'IMPLEMENT_SIMPLE_AUTOMATION_TEST(FL, "G.L", 0)\nbool FL::RunTest(const FString& P)\n{\n    TestTrue(TEXT("l"), 1 == 1);\n    return true;\n}\n'
+    said, out = _helper_step(r, "Write", {"file_path": str(r / rel), "content": body},
+                             lambda: (os.makedirs(r / "Source/Private/Tests", exist_ok=True), (r / rel).write_text(body)))
+    assert said == "allow" and (r / rel).exists(), (said, out)
+    cmd = f"cd {r} && mkdir -p Docs/Drafts && mv {rel} Docs/Drafts/LightCoreTests.cpp.draft"
+    said, out = _helper_step(r, "Bash", {"command": cmd}, lambda: sh(cmd, r))
+    assert not (r / rel).exists() and (r / "Docs/Drafts/LightCoreTests.cpp.draft").exists(), \
+        "PROOF: a test never committed, moved out of the guarded folders, was put back: " + str((said, out))
+    _write(r, {"Source/Private/Tests/OldTests.cpp": body.replace("FL", "FO")}); _commit(r)      # once committed: asks
+    cmd = f"cd {r} && mv Source/Private/Tests/OldTests.cpp Docs/Drafts/OldTests.cpp"
+    said, out = _helper_step(r, "Bash", {"command": cmd}, lambda: sh(cmd, r))
+    assert said == "ask" or (r / "Source/Private/Tests/OldTests.cpp").exists(), (said, out)
+
+
+def test_a_script_that_sets_the_kits_test_switch_uploads_nothing(tmp_path):
+    # F594 (outside review, 30 Nov): FG_BREAK is the kit's own test switch. The guard refuses a command that sets it, but
+    # a helper's script set it in its own environment and ran the upload: a failing gate was taken as passed and went up
+    # to the work branch. The kit's tests only ever upload to a folder on this computer, so with the switch set, a
+    # project whose remote is anywhere else uploads nothing and records no pass
+    r = repo(tmp_path, gate=f"{PY} -c \"import sys; sys.exit(1)\"")
+    real = tmp_path / "remote.git"
+    sh("git config protocol.ext.allow always", r)       # a remote that isn't a folder here, that git still reaches
+    away = f"ext::git %s {real.as_posix()}"
+    sh(f'git remote set-url origin "{away}"', r)
+    switch = {"FG_BREAK": os.environ.get("FG_BREAK") or "gate_exit"}     # the helper's script; any value is the switch
+    p = sh(f"{PY} {FG}/push.py", r, switch)
+    assert sh("git ls-remote origin", r).stdout.strip() == "", "PROOF: a script with FG_BREAK set uploaded: " + p.stdout[-800:]
+    assert "FG_BREAK" in p.stdout and not (r / ".foundationguard" / "passed_commit").exists(), \
+        "PROOF: the upload under the test switch wasn't refused for it: " + p.stdout[-800:]
+    hook = sh(f'echo "{"0" * 40} {"1" * 40} refs/heads/feature/x {"0" * 40}" | {PY} {FG}/prepush.py origin "{away}"', r, switch)
+    assert hook.returncode == 1 and "FG_BREAK" in hook.stdout, hook.stdout
+    p = sh(f"{PY} {FG}/push.py", r)                  # without the switch the gate is the gate: it fails, nothing goes
+    assert "gate not passed" in p.stdout and sh("git ls-remote origin", r).stdout.strip() == "", p.stdout[-800:]
+    sh("git remote set-url origin " + real.as_posix(), r)                     # the kit's own tests: a folder remote is fine
+    p = sh(f"{PY} {FG}/push.py", r, {"FG_BREAK": "gate_exit"})
+    assert "UPLOADED" in p.stdout, p.stdout[-800:]
