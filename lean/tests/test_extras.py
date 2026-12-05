@@ -127,3 +127,33 @@ def test_a_test_written_again_under_the_same_name_is_still_counted(tmp_path):
     shadow = UNREAL_OLD + UNREAL_OLD.replace('TestTrue(TEXT("sea draws"), Draws());', "")
     found = counter_on(tmp_path, {t: UNREAL_OLD}, {t: shadow})
     assert any(k == "removed" and "second test with the same name" in e for k, _, e in found), found
+
+
+def test_small_files_already_uploaded_are_not_counted_again(tmp_path):
+    """The live trial: the gate checks tiny files without saving its list, so every small file since the owner's last
+    baseline was counted as new at every push. Small files already in the uploaded copy now count as accepted."""
+    import subprocess
+    sys.path.insert(0, os.path.join(LEAN, "extras", "checks"))
+    import tiny as T
+    g = lambda *a: subprocess.run(["git", *a], cwd=tmp_path / "p", check=True, capture_output=True)
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(tmp_path / "r.git")], check=True)
+    (tmp_path / "p").mkdir()
+    g("init", "-q", "-b", "main"); g("config", "user.email", "t@example.invalid"); g("config", "user.name", "t")
+    g("remote", "add", "origin", str(tmp_path / "r.git"))
+    (tmp_path / "p" / "src").mkdir()
+    (tmp_path / "p" / ".foundationguard").mkdir()
+    (tmp_path / "p" / ".foundationguard" / "tiny_files.json").write_text("[]")
+    cfg = {"_root": str(tmp_path / "p"), "structure": {"include": ["src/**"]}}
+    def add(names):
+        for n in names:
+            (tmp_path / "p" / "src" / n).write_text("def f():\n    return 1\n")
+        g("add", "-A"); g("commit", "-q", "-m", "x")
+    g("checkout", "-q", "-b", "work")
+    add(["a.py", "b.py", "c.py", "d.py"])
+    assert T.check(cfg)[0]
+    g("push", "-q", "origin", "work")                               # uploaded: these four are accepted now
+    add(["e.py", "f.py", "g.py"])
+    ok, msg = T.check(cfg)
+    assert ok and "3 new" in msg, msg
+    add(["h.py", "i.py", "j.py"])                                   # six not yet uploaded is still too many
+    assert not T.check(cfg)[0]

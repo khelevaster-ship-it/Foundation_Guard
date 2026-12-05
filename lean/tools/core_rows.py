@@ -279,6 +279,14 @@ ROWS = [
     ("L094", "Only the parts of a shell line that run a program are read as its code: a grep pattern after a pipe is only words",
      FIRSTRUN, "test_words_after_a_pipe_are_not_the_programs_code", "fg/refuse.py",
      '        chunks.append("\\n".join(keep))', "        chunks.append(stripped)"),
+    ("L095", "Small files already in the uploaded copy aren't counted as new tiny files again at the next push",
+     FIRSTRUN, "test_small_files_already_uploaded_are_not_counted_again", "extras/checks/tiny.py",
+     "    before |= uploaded_tiny(", "    before |= set() and uploaded_tiny("),
+    ("L096", "Setup gives the AI tool one exact permission for the upload command and the owner's listed ones (a last \" *\" "
+             "at most, no joiner), so a safe upload isn't the owner's paste", FIRSTRUN,
+     "test_setup_lets_the_ai_tool_run_only_the_upload_command", "fg/setup.py",
+     '    return ["Bash(%s)" % c for c in [hook_cmd("gate.py")] + [c for c in own if ok(c)]]',
+     '    return ["Bash(%s)" % c for c in [hook_cmd("gate.py")] + own]'),
     ("L067", "Setup stops when GitHub's lock on main is off (a pull request, no forced uploads, no deleting); a branch "
              "that isn't on GitHub is skipped", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),

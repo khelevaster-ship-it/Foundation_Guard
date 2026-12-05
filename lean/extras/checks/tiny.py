@@ -47,6 +47,29 @@ def current(cfg):
     return out
 
 
+def uploaded_tiny(cfg, paths, tiny_lines=25):
+    """Of these tiny files, the ones already tiny in the copy uploaded to GitHub (this branch, asked of GitHub itself):
+    a later push doesn't count them as new again. The saved list only moves when the owner baselines, so without this
+    every small file since the baseline was counted again at each push."""
+    import subprocess
+    root = cfg["_root"]
+    git = lambda *a: subprocess.run(["git", "-C", root, *a], capture_output=True, text=True, encoding="utf-8",
+                                    errors="replace")
+    br = git("branch", "--show-current").stdout.strip()
+    if not br or not paths:
+        return set()
+    p = git("ls-remote", "origin", "refs/heads/" + br)
+    sha = p.stdout.split()[0] if p.returncode == 0 and p.stdout.strip() else ""
+    if not sha or git("merge-base", "--is-ancestor", sha, "HEAD").returncode != 0:
+        return set()
+    out = set()
+    for f in paths:
+        old = git("show", "%s:%s" % (sha, f.replace("\\", "/")))
+        if old.returncode == 0 and code_lines(old.stdout) < tiny_lines:
+            out.add(f)
+    return out
+
+
 def state_path(cfg):
     return os.path.join(cfg["_root"], cfg.get("state_dir", ".foundationguard"), "tiny_files.json")
 
@@ -59,6 +82,7 @@ def check(cfg, save=False):
         if save: json.dump(sorted(p for p, n in now.items() if n < tl), open(sp, "w"), indent=0)
         return True, f"TINY first record: {sum(1 for n in now.values() if n < tl)} tiny files"
     before = set(json.load(open(sp, encoding="utf-8-sig")))
+    before |= uploaded_tiny(cfg, [p for p, n in now.items() if n < tl and p not in before], tl)
     bad, nt = decide(before, now, tl, rise)
     if bad:
         return False, (f"TINY FAIL: {len(nt)} new tiny files (under {tl} code lines) in one push; more than {rise} looks like code "

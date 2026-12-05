@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -507,6 +507,7 @@
+@@ -503,6 +503,7 @@
  
  def whole_of(a, cwd):
      """The folder a delete argument empties: `*`, `./*`, `dir/*` and `dir/.*` empty their folder; $PWD is here."""

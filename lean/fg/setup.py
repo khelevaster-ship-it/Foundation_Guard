@@ -3,21 +3,19 @@
   python path/to/kit/fg/setup.py            from the project's top folder: install or update the kit
   python ~/.foundationguard/kit/fg/setup.py --status    the one status line (the AI tool prints it at session start)
   python ~/.foundationguard/kit/fg/setup.py --remove    take the kit's hooks out of this project
-  add --strict (or --no-strict) to an install: the strict reader (extras/strict), for smaller or local models and AI
-  tools other than Claude Code, which reads each command line the way it will run; it writes "strict" in
-  foundationguard.json
+  add --strict (or --no-strict) to an install: the strict reader (extras/strict, for smaller or local models and other
+  AI tools) reads each command line the way it will run; it writes "strict" in foundationguard.json
 
 What setup does:
-  1. copies the kit (fg/ and extras/) to ~/.foundationguard/kit, the copy that runs. A change to the kit's files in any
-     project does nothing until the owner installs it here, so the kit never has to guard its own files in the project;
+  1. copies the kit (fg/ and extras/) to ~/.foundationguard/kit, the copy that runs (a change to the kit's files in a
+     project does nothing until the owner installs it);
   2. writes foundationguard.json if the project has none (fill in gate_command if setup can't find the tests);
   3. adds the refuse list and the status line to Claude Code's project settings (.claude/settings.json), keeping every
-     other hook the project has, and replacing the full kit's hooks if they are there;
-  4. installs git's pre-push hook (.git/hooks/pre-push), keeping the project's own one (run after the kit's check)
-     and Git LFS's upload of large files if the project uses LFS;
-  5. checks with gh that GitHub's lock on main is on (a pull request needed, no forced uploads) and stops if it is
-     off; it only warns when it can't tell (no gh, no GitHub remote).
-Kit updates come as one bundle a week: setup says when the last install was, and the status line shows it.
+     other hook the project has, and replacing the full kit's hooks if they are there, and one exact permission for the
+     upload command (and the owner's "upload_commands"), so the AI tool doesn't ask the owner to paste an upload;
+  4. installs git's pre-push hook, then runs the project's own one and Git LFS's upload (if used) after its check;
+  5. checks with gh that GitHub's lock on main is on (a pull request, no forced uploads): stops if off, warns if unsure.
+Kit updates come as one bundle a week, installed by the owner: setup says when the last install was.
 """
 import datetime, json, os, re, shutil, subprocess, sys
 
@@ -91,9 +89,7 @@ def find_tests(root):
 
 
 def set_strict(root, on):
-    p = os.path.join(root, "foundationguard.json")
-    with open(p, encoding="utf-8-sig") as f:
-        cfg = json.load(f)
+    p, cfg = os.path.join(root, "foundationguard.json"), _cfg(root)
     cfg["strict"] = on
     with open(p, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
@@ -122,7 +118,23 @@ def is_ours(cmd):
     return "/.foundationguard/kit/fg/" in c or bool(OLD_KIT.search(c))
 
 
-def claude_settings(root, remove=False):
+def _cfg(root):
+    try:
+        with open(os.path.join(root, "foundationguard.json"), encoding="utf-8-sig") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def upload_rules(cfg):
+    """The AI tool's exact permissions: the kit's upload command and the owner's "upload_commands" (which may end in " *",
+    no other wildcard or joiner). The gate and the refuse list still read every line; only the AI tool's prompt goes."""
+    own = [c.strip() for c in (cfg or {}).get("upload_commands") or [] if isinstance(c, str) and c.strip()]
+    ok = lambda c: not re.search(r"[*;&|`$<>(){}\\\n]", c[:-2] if c.endswith(" *") else c)
+    return ["Bash(%s)" % c for c in [hook_cmd("gate.py")] + [c for c in own if ok(c)]]
+
+
+def claude_settings(root, remove=False, cfg=None):
     p = os.path.join(root, ".claude", "settings.json")
     try:
         with open(p, encoding="utf-8-sig") as f:
@@ -146,6 +158,12 @@ def claude_settings(root, remove=False):
         hooks.setdefault("SessionStart", []).append(
             {"hooks": [{"type": "command", "command": hook_cmd("setup.py", "--status"), "timeout": 15}]})
     s["hooks"] = {k: v for k, v in hooks.items() if v}
+    perms = s.setdefault("permissions", {})
+    perms["allow"] = [r for r in perms.get("allow") or [] if r not in upload_rules(cfg) and "/.foundationguard/kit/" not in
+                      r.replace("\\", "/")] + ([] if remove else upload_rules(cfg))
+    s["permissions"] = {k: v for k, v in perms.items() if v}
+    if not s["permissions"]:
+        s.pop("permissions")
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
         json.dump(s, f, indent=2)
@@ -158,8 +176,7 @@ KEPT = "pre-push.before-foundationguard"     # the project's own pre-push hook, 
 
 
 def uses_lfs(root):
-    """True if this project keeps files in Git LFS: LFS is set up in its own git settings, or a .gitattributes in it
-    sends files there. (A machine-wide LFS setup alone doesn't count: it is there for every project.)"""
+    """True if this project keeps files in Git LFS: set up in its own git settings or a .gitattributes (not machine-wide)."""
     if subprocess.run(["git", "-C", root, "config", "--local", "--get-regexp", r"^filter\.lfs\."],
                       capture_output=True, text=True).stdout.strip():
         return True
@@ -168,9 +185,8 @@ def uses_lfs(root):
 
 
 def hook_text(root, kept):
-    """The kit's pre-push hook. git hands a pre-push hook the list of what is being pushed on its input once, so the
-    hook keeps it and gives it to each step: the kit's check, then the project's own hook if it had one, then Git LFS's
-    upload of the large files (which git-lfs's own hook did before the kit took the hook's place)."""
+    """The kit's pre-push hook. git hands it the list of what is pushed once, so it keeps it and gives it to each step:
+    the kit's check, then the project's own hook if it had one, then Git LFS's upload (git-lfs's own hook did that)."""
     kept_text = ""
     if os.path.isfile(kept):
         with open(kept, encoding="utf-8", errors="replace") as h:
@@ -225,9 +241,8 @@ def git_hook(root, remove=False):
 
 
 def github_lock(root, branches):
-    """'on', 'off: <what is missing>' or why it can't tell: GitHub's lock on each protected branch that exists there (a
-    pull request needed, no forced upload, no deleting), read with the owner's gh. The refuse list stops the usual ways round it; the lock is what nothing on
-    this computer can skip, so setup won't finish without it."""
+    """'on', 'off: <what is missing>' or why it can't tell: GitHub's lock on each protected branch there (a pull request
+    needed, no forced upload, no deleting), read with the owner's gh. Nothing on this computer can skip it."""
     url = subprocess.run(["git", "-C", root, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
     m = re.search(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(\.git)?/?$", url)
     if not m:
@@ -277,16 +292,11 @@ def status():
     rec = last_install()
     when = rec.get("when")
     days = (datetime.datetime.now() - datetime.datetime.fromisoformat(when)).days if when else None
-    try:
-        with open(os.path.join(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd(), "foundationguard.json"),
-                  encoding="utf-8-sig") as f:
-            strict = bool(json.load(f).get("strict"))
-    except (OSError, ValueError):
-        strict = False
+    strict = bool(_cfg(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).get("strict"))
     line = "FoundationGuard lean %s: the refuse list is on%s; upload with python %s." % (
         rec.get("version", "?"), " (strict)" if strict else "", os.path.join(INSTALLED, "fg", "gate.py").replace("\\", "/"))
     if days is not None:
-        line += " Kit installed %d day(s) ago (updates come as one bundle a week)." % days
+        line += " Kit installed %d day(s) ago." % days
     print(line)
     return 0
 
@@ -294,13 +304,13 @@ def status():
 def main(argv):
     if "--status" in argv:
         return status()
-    root = os.getcwd()
-    if subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).returncode != 0:
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if top.returncode != 0:
         say("run this from your project's top folder (a git folder).")
         return 1
-    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    root = top.stdout.strip()
     if "--remove" in argv:
-        claude_settings(root, remove=True)
+        claude_settings(root, remove=True, cfg=_cfg(root))
         git_hook(root, remove=True)
         say("the kit's hooks are out of this project; its installed copy stays in %s." % INSTALLED)
         return 0
@@ -322,7 +332,9 @@ def main(argv):
     if lock != "on" and not lock.startswith("off"):
         say("couldn't check GitHub's lock on main: %s. Make sure it is on (a pull request needed before merging, "
             "no forced uploads); the refuse list alone can be got round by a determined helper." % lock)
-    claude_settings(root)
+    claude_settings(root, cfg=cfg)
+    say("the AI tool may run the upload command without asking you (the gate inside still runs every check): " +
+        ", ".join(r[5:-1] for r in upload_rules(cfg)) + ".")
     git_hook(root)
     unused = C.unused(cfg)
     if unused:

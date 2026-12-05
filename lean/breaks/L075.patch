@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -129,7 +129,7 @@
+@@ -128,7 +128,7 @@
          p = C.git(root, "ls-remote", "origin", "refs/heads/" + br)
          sha = p.stdout.split()[0] if p.returncode == 0 and p.stdout.strip() else ""
          if sha and C.git(root, "merge-base", "--is-ancestor", sha, "HEAD").returncode == 0:

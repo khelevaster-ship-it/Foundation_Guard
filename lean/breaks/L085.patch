@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -194,7 +194,7 @@
+@@ -193,7 +193,7 @@
      why = message_problem(cfg, rng)
      if why:
          first.append("COMMIT MESSAGE: " + why)

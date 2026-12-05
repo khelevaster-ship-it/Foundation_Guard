@@ -1,6 +1,6 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -183,7 +183,7 @@
+@@ -199,7 +199,7 @@
               'feed | %s "$@" || exit 1' % hook_cmd("prepush.py"),
               'kept="$(dirname "$0")/%s"' % KEPT,
               'if [ -x "$kept" ]; then feed | "$kept" "$@" || exit 1; fi']

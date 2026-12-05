@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -246,7 +246,6 @@
+@@ -245,7 +245,6 @@
      if head(cfg["_root"]) != h or not clean(cfg["_root"]):
          print(SAY + "the commit or the folder changed while the checks ran: nothing uploaded. Run it again.")
          return 1

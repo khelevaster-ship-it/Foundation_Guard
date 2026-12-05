@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -769,7 +769,7 @@
+@@ -765,7 +765,7 @@
          if not os.path.isfile(p):                       # a new file (a scratch copy) throws nothing away
              continue
          d = os.path.dirname(p)

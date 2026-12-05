@@ -12,12 +12,11 @@ The checks, in order (the quick ones first, so a long test run isn't wasted):
   5. every approved behaviour's check ran and passed;
   6. the extras the project lists ("extras": code shape, docs ...), each a command that must exit 0;
   7. a change to a check that guards an approved behaviour waits for the owner's yes.
-How the checks run (gate_command, extras, the pass line ...) is read from main's foundationguard.json, never the
-work branch's: a change to it takes effect once the owner merges it. Test settings handed in through the environment
-(PYTHONPATH, PYTEST_ADDOPTS, GIT_CONFIG ...) are dropped.
-Never forced, never tags, never a protected branch, never a folder with changes not committed. If the commit or the
-folder changes while the checks run, nothing uploads. Every run leaves a receipt (fg/proof.py), and the pass is recorded
-in the kit's stamped book, which the git pre-push hook reads, so a push made any other way must be the same commit.
+How the checks run (gate_command, extras, the pass line ...) is read from main's foundationguard.json, never the work
+branch's. Test settings handed in through the environment (PYTHONPATH, PYTEST_ADDOPTS, GIT_CONFIG ...) are dropped.
+Never forced, never tags, never a protected branch, never a folder with uncommitted changes, and nothing if the commit
+or folder changes while the checks run. Every run leaves a receipt (fg/proof.py); the pass goes in the kit's stamped
+book, which git's pre-push hook reads, so a push made any other way must be the same commit.
 """
 import json, os, re, subprocess, sys, time
 

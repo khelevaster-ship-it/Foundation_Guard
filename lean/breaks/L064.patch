@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -36,7 +36,7 @@
+@@ -32,7 +32,7 @@
  HERE = os.path.dirname(os.path.abspath(__file__))
  KIT = os.path.dirname(HERE)
  LABEL = "FoundationGuard: "

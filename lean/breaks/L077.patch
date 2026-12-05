@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -35,7 +35,7 @@
+@@ -34,7 +34,7 @@
  def msys_pty_name(name):
      """True for the pipe name Git Bash's own window (mintty) gives a program's input: Windows Python sees a pipe there,
      though the owner is typing at it."""

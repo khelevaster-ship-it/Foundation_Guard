@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -292,7 +292,7 @@
+@@ -291,7 +291,7 @@
  
  
  def main(argv):

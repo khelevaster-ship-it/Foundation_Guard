@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -334,7 +334,7 @@
+@@ -330,7 +330,7 @@
  LOSE = "it would throw away uncommitted work. Commit it first on a work branch (or `git stash`), then try again"
  
  

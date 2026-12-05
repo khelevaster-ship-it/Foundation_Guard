@@ -1,9 +1,9 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -323,7 +323,6 @@
-         say("couldn't check GitHub's lock on main: %s. Make sure it is on (a pull request needed before merging, "
-             "no forced uploads); the refuse list alone can be got round by a determined helper." % lock)
-     claude_settings(root)
+@@ -335,7 +335,6 @@
+     claude_settings(root, cfg=cfg)
+     say("the AI tool may run the upload command without asking you (the gate inside still runs every check): " +
+         ", ".join(r[5:-1] for r in upload_rules(cfg)) + ".")
 -    git_hook(root)
      unused = C.unused(cfg)
      if unused:

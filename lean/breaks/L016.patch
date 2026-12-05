@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -180,7 +180,7 @@
+@@ -176,7 +176,7 @@
          out += commands(m.group(2).replace("\\n", "\n"), depth + 1)          # echo '...' | sh
      for part in split_parts(plain):
          w = core_words(words(part))

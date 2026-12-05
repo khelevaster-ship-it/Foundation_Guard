@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -163,7 +163,7 @@
+@@ -162,7 +162,7 @@
          return False, "the tests ran past their time limit and were ended:\n" + out[-1500:]
      if code != 0:
          return False, "the tests failed (exit %d):\n%s" % (code, out[-2000:])

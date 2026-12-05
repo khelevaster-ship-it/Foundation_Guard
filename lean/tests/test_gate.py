@@ -434,3 +434,25 @@ def test_setup_stops_when_githubs_lock_is_off(proj, env, tmp_path):
     assert "no forced uploads" in setup([{"type": "pull_request"}]).stdout
     p = setup([{"type": "pull_request"}, {"type": "non_fast_forward"}, {"type": "deletion"}])
     assert p.returncode == 0 and "STOPPED" not in p.stdout, p.stdout
+
+
+def test_setup_lets_the_ai_tool_run_only_the_upload_command(proj, env):
+    """The live trial: the AI tool's own safety check refused the upload, so every upload became the owner's paste.
+    Setup now gives one exact permission for the kit's upload command (and the owner's listed ones), nothing wider."""
+    p = os.path.join(proj, ".claude", "settings.json")
+    allow = json.load(open(p))["permissions"]["allow"]
+    assert len(allow) == 1 and allow[0].startswith("Bash(") and allow[0].endswith('/.foundationguard/kit/fg/gate.py")')
+    cfgp = os.path.join(proj, "foundationguard.json")
+    cfg = json.load(open(cfgp))
+    cfg["upload_commands"] = ["bash Tools/safe_push.sh", "bash x.sh; rm -rf ~", "bash Tools/wait.sh *", "bash * *",
+                              "bash $(x) *"]
+    json.dump(cfg, open(cfgp, "w"))
+    s = json.load(open(p))
+    s.setdefault("permissions", {})["allow"].append("Bash(npm test)")
+    json.dump(s, open(p, "w"))
+    sh(proj, sys.executable, os.path.join(FG, "setup.py"), env=env)
+    allow = json.load(open(p))["permissions"]["allow"]
+    assert "Bash(bash Tools/safe_push.sh)" in allow and "Bash(bash Tools/wait.sh *)" in allow, allow
+    assert "Bash(npm test)" in allow and len(allow) == 4, allow                     # no joiner, no wildcard but a last " *"
+    sh(proj, sys.executable, os.path.join(FG, "setup.py"), "--remove", env=env)
+    assert json.load(open(p))["permissions"]["allow"] == ["Bash(npm test)"]

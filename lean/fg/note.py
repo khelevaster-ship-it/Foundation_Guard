@@ -2,12 +2,11 @@
 
 The owner never judges code. They read short lines in fixed sentences, and merging is their yes. The lines come from the
 weakened-check counter (extras/counter/facts.py), which compares every existing check with main's copy of it and says
-what was removed, turned off, made unable to fail, loosened, or changed in a way it can't judge. It reads main's version
-of each check and never the helper's wording. Changes to the owner's own files (foundationguard.json's "owner_only",
-the approved list) are listed as "your files changed".
+what was removed, turned off, made unable to fail, loosened, or changed in a way it can't judge, never the helper's
+wording. Changes to the owner's own files ("owner_only", the approved list) are listed as "your files changed".
 
-One kind of line also stops the upload until the owner says yes: a change to a check that guards an approved behaviour.
-The owner says yes in their own terminal with `python fg/gate.py --owner-yes "their words"`; a helper can't.
+A change to a check that guards an approved behaviour also stops the upload until the owner says yes in their own
+terminal (`python fg/gate.py --owner-yes "their words"`); a helper can't.
 
   python fg/note.py            the note for the work so far (against main), as the owner will read it
   python fg/note.py --daily    the daily list: the same, short, for the owner's daily message

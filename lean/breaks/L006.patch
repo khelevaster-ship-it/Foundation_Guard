@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -340,7 +340,7 @@
+@@ -336,7 +336,7 @@
  
  def judge_git(w, d, cfg):
      sub, args, settings = git_args(w)

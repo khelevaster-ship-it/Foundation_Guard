@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -291,7 +291,7 @@
+@@ -287,7 +287,7 @@
      if LATER[0]:
          return True
      try:

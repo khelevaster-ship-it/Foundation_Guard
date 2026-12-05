@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -476,7 +476,6 @@
+@@ -472,7 +472,6 @@
  def guarded(path, cfg, cwd, whole=False):
      """The guarded place this path is, or is inside; with whole (a delete or move), also one it holds."""
      path = HOME_NOW.sub("~", path)

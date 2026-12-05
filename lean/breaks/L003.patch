@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -375,7 +375,7 @@
+@@ -371,7 +371,7 @@
          return "reset --hard " + LOSE
      if sub == "clean" and ("f" in flags or "--force" in args) and not ("n" in flags or "--dry-run" in args):
          return "clean -f deletes files git doesn't track, for good. Move them out of the way by hand if they must go"

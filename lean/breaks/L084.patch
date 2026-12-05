@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -288,7 +288,7 @@
+@@ -284,7 +284,7 @@
  def dirty(d, paths=()):
      """True when the folder has uncommitted changes to tracked files (in these paths, if given). Unknown counts as yes.
      Always yes for a line that runs something in the background: the work it would lose may not exist yet."""

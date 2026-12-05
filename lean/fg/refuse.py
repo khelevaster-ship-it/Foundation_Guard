@@ -1,8 +1,7 @@
 """FoundationGuard lean: the refuse list.
 
 One small program the AI tool runs before each step. It refuses the steps that can't be undone on this computer and
-lets everything else through. It never asks: it says no in one plain sentence, and the helper carries on with other
-work.
+lets everything else through. It never asks: it says no in one plain sentence, and the helper carries on.
 
 Kit core (every project):
   - throwing away uncommitted work: reset --hard/--merge, clean -f, checkout/restore/switch over changed files,
@@ -11,14 +10,13 @@ Kit core (every project):
   - forced, mirror or deleting uploads, and uploads that skip the upload check (--no-verify);
   - re-pointing git's checks (core.hooksPath) and changing GitHub's protection, rulesets or logins;
   - deleting the project, its .git folder, a drive or a home folder; formatting a drive;
-  - changing the kit's installed copy, the AI tool's settings, git's hooks folder or git's settings files (by
-    editing tool or a plain shell write); running the kit's install or update, or giving the owner's yes (both are the owner's own steps);
+  - changing the kit's installed copy, the AI tool's settings, git's hooks folder or git's settings files (by editing
+    tool or a shell write); running the kit's install or update, or giving the owner's yes (the owner's own steps);
   - git aliases, git prune, and git settings handed in through the environment (GIT_CONFIG...);
   - reading the logins another way (--show-token, the credential manager, ~/.git-credentials);
   - publishing to the world (npm publish, vercel, netlify deploy, butler push, gh release create ...).
 The same steps are found inside if/while/until, functions, watch, find -exec, a shell alias, a here-document or text
-fed to a shell, and $( ) inside an open here-document.
-Project lines (foundationguard.json):
+fed to a shell, and $( ) inside an open here-document. Project lines (foundationguard.json):
   - "block_while_running" + "job_patterns": no heavy job while a listed program runs (the owner's game);
   - "extra_block": [{"pattern": "...", "why": "..."}], matched against commands that run, never against text.
 
@@ -26,10 +24,8 @@ Text is not a command: here-document bodies, and the arguments of programs that 
 sed -n ...), are never matched. It catches the plain spellings helpers type. It is not a sandbox, and the upload check
 and GitHub's lock cover uploads whatever the spelling.
 
-  Claude Code hook (PreToolUse, matcher "Bash|PowerShell|Monitor|Edit|Write|MultiEdit|NotebookEdit"):
-      python <kit>/fg/refuse.py            reads the hook's JSON on stdin; exit 2 with the reason on stderr refuses
-  By hand:
-      python <kit>/fg/refuse.py --check "git reset --hard"
+  Claude Code hook (PreToolUse): python <kit>/fg/refuse.py reads the hook's JSON on stdin; exit 2 with the reason
+  on stderr refuses. By hand: python <kit>/fg/refuse.py --check "git reset --hard"
 """
 import json, os, re, shlex, subprocess, sys
 
