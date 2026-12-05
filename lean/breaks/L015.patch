@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -841,7 +841,7 @@
+@@ -837,7 +837,7 @@
                        "the cause" % (type(e).__name__, str(e)[:160], HERE))
      if why:
          return refuse(why)

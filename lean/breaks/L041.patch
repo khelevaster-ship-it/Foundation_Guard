@@ -1,6 +1,6 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -119,7 +119,7 @@
+@@ -115,7 +115,7 @@
  
  def is_ours(cmd):
      c = (cmd or "").replace("\\", "/")
@@ -8,4 +8,4 @@
 +    return "/.foundationguard/kit/fg/" in c
  
  
- def claude_settings(root, remove=False):
+ def _cfg(root):

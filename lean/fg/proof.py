@@ -3,9 +3,8 @@
 Every run of a check leaves a receipt: "started" before it runs and "finished" after, with the exact code it ran on, how
 it ended and where it ran. Receipts live in .git/foundationguard/proof/receipts.jsonl, inside git's own folder, so no
 commit can carry or change them. Each line is stamped with a key kept outside the project (~/.foundationguard/stamp.key)
-and carries the fingerprint of the line before it, so a line written by hand or changed later is not trusted.
-Limit: a program on the same computer that reads the key can still forge a line. It stops a helper's shortcut, not a
-determined attack; GitHub's lock is the lock.
+and carries the fingerprint of the line before it, so a line written by hand or changed later is not trusted. Limit:
+a program here that reads the key can still forge a line; it stops a helper's shortcut, and GitHub's lock is the lock.
 
 The status of each expected check is one word. Only PROVEN is green:
   PROVEN, PASSED ON A RETRY, OUT OF DATE, FAILED, DID NOT FINISH, RUNNING, NEVER RAN, OVERDUE, CLAIMED ONLY

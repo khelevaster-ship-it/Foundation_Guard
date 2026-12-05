@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -346,7 +346,7 @@
+@@ -342,7 +342,7 @@
          return "a git alias can rename any step out of sight (git -c alias.x=... too); the owner sets aliases"
      flags = short_flags(args)
      if sub == "push":

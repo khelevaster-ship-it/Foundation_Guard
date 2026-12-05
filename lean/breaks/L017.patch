@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -93,7 +93,7 @@
+@@ -89,7 +89,7 @@
              while i < len(lines) and lines[i].strip() != tag:
                  body.append(lines[i]); i += 1
              i += 1

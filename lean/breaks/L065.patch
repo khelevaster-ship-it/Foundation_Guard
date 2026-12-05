@@ -1,6 +1,6 @@
 --- a/fg/gate.py
 +++ b/fg/gate.py
-@@ -293,7 +293,7 @@
+@@ -292,7 +292,7 @@
  
  def main(argv):
      for k in [k for k in os.environ if k.startswith(("GIT_CONFIG", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME")) or

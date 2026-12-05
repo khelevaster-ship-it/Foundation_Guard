@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -479,7 +479,7 @@
+@@ -475,7 +475,7 @@
      path = os.path.expanduser(path) if path.startswith("~") else path
      p = norm(path if os.path.isabs(path) or re.match(r"^/[a-zA-Z]/", path) else os.path.join(cwd, path))
      for g in guarded_places(cfg):

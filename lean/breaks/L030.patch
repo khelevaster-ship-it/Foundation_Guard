@@ -1,6 +1,6 @@
 --- a/fg/proof.py
 +++ b/fg/proof.py
-@@ -95,7 +95,7 @@
+@@ -94,7 +94,7 @@
              rec = rec if isinstance(rec, dict) else {}
          except ValueError:
              rec = {}

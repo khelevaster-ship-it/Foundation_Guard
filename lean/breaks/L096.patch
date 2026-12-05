@@ -1,0 +1,11 @@
+--- a/fg/setup.py
++++ b/fg/setup.py
+@@ -131,7 +131,7 @@
+     no other wildcard or joiner). The gate and the refuse list still read every line; only the AI tool's prompt goes."""
+     own = [c.strip() for c in (cfg or {}).get("upload_commands") or [] if isinstance(c, str) and c.strip()]
+     ok = lambda c: not re.search(r"[*;&|`$<>(){}\\\n]", c[:-2] if c.endswith(" *") else c)
+-    return ["Bash(%s)" % c for c in [hook_cmd("gate.py")] + [c for c in own if ok(c)]]
++    return ["Bash(%s)" % c for c in [hook_cmd("gate.py")] + own]
+ 
+ 
+ def claude_settings(root, remove=False, cfg=None):

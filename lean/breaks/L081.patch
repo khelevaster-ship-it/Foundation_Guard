@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -677,7 +677,7 @@
+@@ -673,7 +673,7 @@
  def code_chunks(text, names=()):
      """The code short programs on this line run: the line itself (python -c '...') with here-document bodies taken
      out, the bodies fed to a program, and the code inside bodies a shell reads. A body written to a file is data."""

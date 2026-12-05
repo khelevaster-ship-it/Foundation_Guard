@@ -15,10 +15,10 @@ Keys the lean kit reads (every one optional except gate_command):
   extras              commands the gate also runs, each a line in the project's own gate (code shape, docs ...)
   checks              where the project's checks live, for the counter (globs); else guard_paths
   owner_only          the owner's own files: changes to them are shown in the note as "your files changed"
+  upload_commands     the owner's upload or wait commands the AI tool may run without asking (setup's permission)
   block_while_running, job_patterns, extra_block, also_guard   the refuse list's project lines (fg/refuse.py)
   strict              true: the refuse list also reads each line the way it will run (extras/strict; setup --strict)
-Keys from the full kit that lean doesn't use (box_hours, chat_first, guard_decision ...) are listed by
-`python fg/setup.py --status` as unused, never an error.
+Keys from the full kit that lean doesn't use (box_hours, chat_first ...) are listed by setup as unused, never an error.
 """
 import json, os, subprocess, sys
 
@@ -39,7 +39,7 @@ DEFAULTS = {
     "owner_only": [],
 }
 USED = set(DEFAULTS) | {"guard_paths", "block_while_running", "job_patterns", "extra_block", "also_guard", "strict",
-                        "_comment"}
+                        "upload_commands", "_comment"}
 
 
 def _utf8():
