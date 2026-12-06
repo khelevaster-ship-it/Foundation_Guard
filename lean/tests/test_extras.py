@@ -157,3 +157,66 @@ def test_small_files_already_uploaded_are_not_counted_again(tmp_path):
     assert ok and "3 new" in msg, msg
     add(["h.py", "i.py", "j.py"])                                   # six not yet uploaded is still too many
     assert not T.check(cfg)[0]
+
+
+def test_a_close_paid_by_a_later_commit_before_the_upload_passes(tmp_path):
+    """The live trial: an item's close met its named shrinks, but a piece it also touched was paid one commit later; the
+    shrink check stopped the upload on the close, and only a history rewrite could clear it. The last commit not yet
+    uploaded is what counts now, so nothing uploads owing; a close already uploaded still fails."""
+    import subprocess
+    st = os.path.join(LEAN, "extras", "checks", "structure.py")
+    code = lambda n: "".join("int a%d = %d;\n" % (i, i) for i in range(n))
+
+    def make(d):
+        g = lambda *a: subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(d) + ".git"], check=True)
+        d.mkdir(); g("init", "-q", "-b", "work"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+        g("remote", "add", "origin", str(d) + ".git")
+        cfg = {"gate_command": "true", "structure": {"include": ["**/*.cpp"], "max_file_lines": 50,
+               "max_class_lines": 10**6, "max_function_lines": 10**6, "min_duplicate_lines": 10**6, "base_ref": "none"}}
+        (d / "foundationguard.json").write_text(json.dumps(cfg)); (d / "A.cpp").write_text(code(100))
+        (d / "docs" / "maps").mkdir(parents=True)
+        (d / "docs" / "maps" / "A.cpp.md").write_text("Piece: file A.cpp\nOwed-by: CUT\nGoes-to: src/new/**\n")
+        g("add", "-A"); g("commit", "-qm", "files")
+        assert subprocess.run([sys.executable, st, "--baseline", "listed"], cwd=d, capture_output=True).returncode == 0
+        g("add", "-A"); g("commit", "-qm", "listed")
+        cfg["structure"]["shrink"] = {"on": True, "since": g("rev-parse", "HEAD").stdout.decode().strip()}
+        (d / "foundationguard.json").write_text(json.dumps(cfg)); g("add", "-A"); g("commit", "-qm", "on")
+        put = lambda text, msg: ((d / "A.cpp").write_text(text), g("add", "-A"), g("commit", "-qm", msg))
+        return g, put, lambda: subprocess.run([sys.executable, st], cwd=d, capture_output=True, text=True)
+
+    g, put, check = make(tmp_path / "p")
+    put(code(100).replace("a5 = 5", "a5 = 6"), "work\n\nItem: T1\nItem-done: T1")
+    assert check().returncode == 1                                      # owing at the last commit: stops
+    put(code(75), "the cut, one commit later\n\nItem: T1")
+    assert check().returncode == 0, check().stdout
+    g, put, check = make(tmp_path / "q")
+    put(code(100).replace("a5 = 5", "a5 = 6"), "work\n\nItem: T1\nItem-done: T1")
+    g("push", "-q", "-u", "origin", "work")                             # the close is on GitHub already: it stays owed
+    put(code(75), "the cut\n\nItem: T1")
+    p = check()
+    assert p.returncode == 1 and "item T1 closed with a shrink owed on file A.cpp" in p.stdout, p.stdout
+
+
+def test_tests_and_planned_splits_are_not_counted_as_tiny_files(tmp_path):
+    """The live trial: a push of eight honest small files stopped on the tiny-file limit, though the kit itself asked for
+    most of them (new tests, a shared test header the copy check asked for, a shrink's split into its map's place)."""
+    import subprocess
+    import tiny as T
+    d = tmp_path / "p"
+    g = lambda *a: subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+    d.mkdir(); g("init", "-q", "-b", "work"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    for sub in ("src/new", "tests", ".foundationguard", "docs/maps"):
+        (d / sub).mkdir(parents=True)
+    (d / ".foundationguard" / "tiny_files.json").write_text("[]")
+    (d / "docs" / "maps" / "Big.md").write_text("Piece: file src/Big.cpp\nOwed-by: CUT\nGoes-to: src/new/**\n")
+    cfg = {"_root": str(d), "structure": {"include": ["src/**", "tests/**"]}}
+    small = "int f() {\n    return 1;\n}\n"
+    for n in ("tests/test_a.cpp", "tests/test_b.cpp", "tests/FooTest.cpp", "src/new/a.h", "src/new/b.h", "src/new/c.h",
+              "src/one.h", "src/two.h", "src/three.h", "src/four.h", "src/five.h"):
+        (d / n).write_text(small)
+    g("add", "-A"); g("commit", "-q", "-m", "x")
+    ok, msg = T.check(cfg)
+    assert ok and "5 new" in msg, msg                                # only the five unplanned non-test files count
+    (d / "src" / "six.h").write_text(small); g("add", "-A"); g("commit", "-q", "-m", "y")
+    assert not T.check(cfg)[0]                                       # a sixth unplanned one is still too many
