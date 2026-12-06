@@ -1,7 +1,8 @@
 """FoundationGuard tiny-file check (AI-made, Claude, 2026-11-09).
 Size limits can be dodged by chopping messy code into many small, pointless files. This stops a push that adds more than
 `tiny_rise` (default 5) new tiny source files (under `tiny_lines`, default 25 code lines) since the last passed push.
-A real split into a few medium files is fine; so is adding a handful of small files.
+A real split into a few medium files is fine; so is adding a handful of small files. Test files never count, nor a file
+where a listed piece's map says its cut code goes ("Goes-to:" in the shrink rule's maps): the kit asked for those.
   python fg/tiny.py                 check (the push gate runs this)
   python fg/tiny.py --baseline "owner's words"   accept today's tiny files (guarded: needs the owner's OK)
 The list of tiny files at the last pass lives in .foundationguard/tiny_files.json (a guard file)."""
@@ -70,6 +71,14 @@ def uploaded_tiny(cfg, paths, tiny_lines=25):
     return out
 
 
+def asked_for(cfg, paths):
+    """Of these files, the ones the kit itself asks for: test files (a new test, a shared test header the copy check asked
+    for) and files where a listed piece's map sends its cut code (a shrink's split)."""
+    import adds as A, shrink as SH, structure as ST
+    goes = [g for m in SH.load_maps(cfg["_root"], SH.settings(cfg.get("structure") or {})).values() for g in m["goes_to"]]
+    return {p for p in paths if A.is_test_file(p, cfg) or ST.match(p.replace("\\", "/"), goes)}
+
+
 def state_path(cfg):
     return os.path.join(cfg["_root"], cfg.get("state_dir", ".foundationguard"), "tiny_files.json")
 
@@ -83,6 +92,7 @@ def check(cfg, save=False):
         return True, f"TINY first record: {sum(1 for n in now.values() if n < tl)} tiny files"
     before = set(json.load(open(sp, encoding="utf-8-sig")))
     before |= uploaded_tiny(cfg, [p for p, n in now.items() if n < tl and p not in before], tl)
+    before |= asked_for(cfg, [p for p, n in now.items() if n < tl and p not in before])
     bad, nt = decide(before, now, tl, rise)
     if bad:
         return False, (f"TINY FAIL: {len(nt)} new tiny files (under {tl} code lines) in one push; more than {rise} looks like code "

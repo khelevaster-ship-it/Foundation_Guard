@@ -1,11 +1,11 @@
 --- a/extras/checks/tiny.py
 +++ b/extras/checks/tiny.py
-@@ -82,7 +82,7 @@
+@@ -91,7 +91,7 @@
          if save: json.dump(sorted(p for p, n in now.items() if n < tl), open(sp, "w"), indent=0)
          return True, f"TINY first record: {sum(1 for n in now.values() if n < tl)} tiny files"
      before = set(json.load(open(sp, encoding="utf-8-sig")))
 -    before |= uploaded_tiny(cfg, [p for p, n in now.items() if n < tl and p not in before], tl)
 +    before |= set() and uploaded_tiny(cfg, [p for p, n in now.items() if n < tl and p not in before], tl)
+     before |= asked_for(cfg, [p for p, n in now.items() if n < tl and p not in before])
      bad, nt = decide(before, now, tl, rise)
      if bad:
-         return False, (f"TINY FAIL: {len(nt)} new tiny files (under {tl} code lines) in one push; more than {rise} looks like code "

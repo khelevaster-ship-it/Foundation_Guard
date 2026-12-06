@@ -288,3 +288,21 @@ def test_shrink_an_item_closes_when_its_plan_row_turns_done(tmp_path):
     p = check(r)
     assert p.returncode == 1 and "item T1 closed with a shrink owed on file A.cpp" in p.stdout, \
         "PROOF: an item marked done in the plan closed without its shrink: " + p.stdout
+
+
+# a close that still owes may be paid by a later commit, as long as the close isn't uploaded yet
+def test_shrink_a_close_paid_by_the_next_commit_before_the_upload_passes(tmp_path):
+    """The live trial: an item's close met its named shrinks, but a piece it also touched was paid one commit later; the
+    check stopped the upload on the close, and only a history rewrite could clear it. Nothing uploads owing either way."""
+    r = shrink_repo(tmp_path, {"A.cpp": BIG})
+    put(r, "A.cpp", BIG.replace("int a5 = 5;", "int a5 = 6;"), "work\n\nItem: T1\nItem-done: T1")
+    assert check(r).returncode == 1                                    # owing at the last commit: stops
+    put(r, "A.cpp", code("a", 75), "the cut, one commit later\n\nItem: T1")
+    p = check(r)
+    assert p.returncode == 0, "PROOF: a shrink paid by a later commit before the upload still stopped it: " + p.stdout
+    r2 = shrink_repo(tmp_path / "up", {"A.cpp": BIG})
+    put(r2, "A.cpp", BIG.replace("int a5 = 5;", "int a5 = 6;"), "work\n\nItem: T1\nItem-done: T1")
+    assert sh("git push -q -u origin HEAD", r2).returncode == 0         # the close is on GitHub already: it stays owed
+    put(r2, "A.cpp", code("a", 75), "the cut\n\nItem: T1")
+    p = check(r2)
+    assert p.returncode == 1 and "item T1 closed with a shrink owed on file A.cpp" in p.stdout, p.stdout

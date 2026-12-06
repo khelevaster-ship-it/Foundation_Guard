@@ -282,6 +282,13 @@ ROWS = [
     ("L095", "Small files already in the uploaded copy aren't counted as new tiny files again at the next push",
      FIRSTRUN, "test_small_files_already_uploaded_are_not_counted_again", "extras/checks/tiny.py",
      "    before |= uploaded_tiny(", "    before |= set() and uploaded_tiny("),
+    ("L097", "A shrink a close still owes may be paid by a later commit not yet uploaded: the last commit counts, so "
+             "nothing uploads owing, and a close already on GitHub still fails", FIRSTRUN,
+     "test_a_close_paid_by_a_later_commit_before_the_upload_passes", "extras/checks/shrink.py",
+     "            books.later.append((x, label, st, sha))", "            books.bad.append(label)"),
+    ("L098", "Test files, and files where a listed piece's map sends its cut code, don't count toward the tiny-file "
+             "limit", FIRSTRUN, "test_tests_and_planned_splits_are_not_counted_as_tiny_files", "extras/checks/tiny.py",
+     "    before |= asked_for(", "    before |= set() and asked_for("),
     ("L096", "Setup gives the AI tool one exact permission for the upload command and the owner's listed ones (a last \" *\" "
              "at most, no joiner), so a safe upload isn't the owner's paste", FIRSTRUN,
      "test_setup_lets_the_ai_tool_run_only_the_upload_command", "fg/setup.py",

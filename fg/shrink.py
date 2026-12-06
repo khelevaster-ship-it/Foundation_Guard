@@ -17,7 +17,8 @@ never disagree about what a code line is.
                 files and classes by shrink_pct of the recorded size or shrink_min_lines, whichever is larger;
                 long functions by function_pct; a tangled function ends under the complexity and nesting limits; a
                 repeated block is gone. The measure is all lines, but code lines must fall by as much (deleting comments
-                earns nothing), and code moved into another listed piece makes that piece owe its own shrink.
+                earns nothing), and code moved into another listed piece makes that piece owe its own shrink. A close
+                not yet uploaded may be paid by a later commit: what counts is the last commit, so nothing uploads owing.
   One-line fix  a fix commit that changes one line of a piece (added, removed or replaced) owes nothing.
   Bigger fix    a fix commit must bring a test (it changes a test file). It uploads at once; the growth becomes a
                 pay-later line, owed by the piece's own planned cut (the "Owed-by:" line of its map), not by the item.
@@ -77,7 +78,13 @@ class Repo:
     """The project's git history, read once per run (files at a commit are kept, so each is read once)."""
 
     def __init__(self, root, s):
-        self.root, self.s, self.blobs = root, s, {}
+        self.root, self.s, self.blobs, self.up = root, s, {}, None
+
+    def uploaded(self, sha):
+        """True if the commit is already on the branch's upstream (GitHub), as git last saw it."""
+        if self.up is None:
+            self.up = ST.git("rev-parse", "--verify", "-q", "@{upstream}", cwd=self.root).stdout.strip()
+        return bool(self.up) and ST.git("merge-base", "--is-ancestor", sha, self.up, cwd=self.root).returncode == 0
 
     def lines(self, rev, path):
         if (rev, path) not in self.blobs:
@@ -382,6 +389,7 @@ def event(ctx, sha, parent, msg, changed):
 class Books:
     def __init__(self):
         self.items, self.ledger, self.closed, self.restored, self.bad, self.fixes, self.cards = {}, [], set(), {}, [], 0, []
+        self.later = []                                   # closes still owing, not yet uploaded: judged at the last commit
 
     def owed_lines(self, label, by=None):
         return sum(e["lines"] for e in self.ledger if e["piece"] == label and (by is None or e["owed_by"] == by))
@@ -451,7 +459,9 @@ def close(ctx, books, x, sha):
         _start(ctx, books, x, e["piece"], it["first"])
     for label, st in sorted(it["pieces"].items()):
         why = paid(ctx, books, x, label, st, summary(view(ctx, sha, label)))
-        if why and not BRK("shrink_close"):
+        if why and not BRK("shrink_close") and not BRK("shrink_paid_later") and not ctx.repo.uploaded(sha):
+            books.later.append((x, label, st, sha))       # a later commit before the upload may still pay it
+        elif why and not BRK("shrink_close"):
             books.bad.append(f"{sha[:10]}: item {x} closed with a shrink owed on {label}: {why}")
         elif not why:
             books.ledger = [e for e in books.ledger if not (e["piece"] == label and e["owed_by"] == x)]
@@ -631,6 +641,17 @@ def _maps_missing(ctx, base):
             and kind_of(ctx, lb)[0] == "code" and lb not in ctx.maps]
 
 
+def settle_later(ctx, books):
+    """A close that still owed, not yet uploaded, is paid if the piece meets its target at the last commit (nothing
+    reaches GitHub owing); otherwise it fails as it would have at the close."""
+    for x, label, st, sha in books.later:
+        why = paid(ctx, books, x, label, st, summary(view(ctx, "HEAD", label)))
+        if why:
+            books.bad.append(f"{sha[:10]}: item {x} closed with a shrink owed on {label}: {why} (still owed at the last commit)")
+        else:
+            books.ledger = [e for e in books.ledger if not (e["piece"] == label and e["owed_by"] == x)]
+
+
 def books_for(cfg, s, cl):
     """(Books, ctx, since) worked out from the history since the switch-on commit."""
     ctx = Ctx(cfg, s, cl); books = Books()
@@ -644,6 +665,7 @@ def books_for(cfg, s, cl):
         ev = evs.get(sha) or event(ctx, sha, parent, msg, changed)
         evs[sha] = ev
         replay(ctx, books, ev)
+    settle_later(ctx, books)
     cache.update(kit=kit, events=evs)
     _keep_record(ctx, books, cache, since)
     _save_cache(ctx, cache)
