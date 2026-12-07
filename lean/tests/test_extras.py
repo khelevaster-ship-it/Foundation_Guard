@@ -161,8 +161,8 @@ def test_small_files_already_uploaded_are_not_counted_again(tmp_path):
 
 def test_a_close_paid_by_a_later_commit_before_the_upload_passes(tmp_path):
     """The live trial: an item's close met its named shrinks, but a piece it also touched was paid one commit later; the
-    shrink check stopped the upload on the close, and only a history rewrite could clear it. The last commit not yet
-    uploaded is what counts now, so nothing uploads owing; a close already uploaded still fails."""
+    shrink check stopped the upload on the close, and only a history rewrite could clear it. Then (7 Dec) a close paid
+    that way passed its upload and failed every run after. The first later commit that pays it settles it for good."""
     import subprocess
     st = os.path.join(LEAN, "extras", "checks", "structure.py")
     code = lambda n: "".join("int a%d = %d;\n" % (i, i) for i in range(n))
@@ -187,15 +187,13 @@ def test_a_close_paid_by_a_later_commit_before_the_upload_passes(tmp_path):
 
     g, put, check = make(tmp_path / "p")
     put(code(100).replace("a5 = 5", "a5 = 6"), "work\n\nItem: T1\nItem-done: T1")
-    assert check().returncode == 1                                      # owing at the last commit: stops
+    p = check()
+    assert p.returncode == 1 and "no later commit has paid it" in p.stdout, p.stdout    # owing, nothing pays: stops
     put(code(75), "the cut, one commit later\n\nItem: T1")
     assert check().returncode == 0, check().stdout
-    g, put, check = make(tmp_path / "q")
-    put(code(100).replace("a5 = 5", "a5 = 6"), "work\n\nItem: T1\nItem-done: T1")
-    g("push", "-q", "-u", "origin", "work")                             # the close is on GitHub already: it stays owed
-    put(code(75), "the cut\n\nItem: T1")
-    p = check()
-    assert p.returncode == 1 and "item T1 closed with a shrink owed on file A.cpp" in p.stdout, p.stdout
+    g("push", "-q", "-u", "origin", "work")                             # uploaded (7 Dec): the answer must not change
+    put(code(75) + "// a note\n", "other work")
+    assert check().returncode == 0, check().stdout
 
 
 def test_tests_and_planned_splits_are_not_counted_as_tiny_files(tmp_path):

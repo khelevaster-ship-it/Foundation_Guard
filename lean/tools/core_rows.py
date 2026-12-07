@@ -282,10 +282,13 @@ ROWS = [
     ("L095", "Small files already in the uploaded copy aren't counted as new tiny files again at the next push",
      FIRSTRUN, "test_small_files_already_uploaded_are_not_counted_again", "extras/checks/tiny.py",
      "    before |= uploaded_tiny(", "    before |= set() and uploaded_tiny("),
-    ("L097", "A shrink a close still owes may be paid by a later commit not yet uploaded: the last commit counts, so "
-             "nothing uploads owing, and a close already on GitHub still fails", FIRSTRUN,
+    ("L097", "A shrink a close still owes is paid by the first later commit that brings the piece to its target, read "
+             "from the history alone, so the answer doesn't change once uploaded; never paid, it fails", FIRSTRUN,
      "test_a_close_paid_by_a_later_commit_before_the_upload_passes", "extras/checks/shrink.py",
-     "            books.later.append((x, label, st, sha))", "            books.bad.append(label)"),
+     "            books.later.append((x, label, st, sha, why))", "            books.bad.append(label)"),
+    ("L099", "A close paid by a later commit stays paid after it is uploaded (the 7 Dec stop: judged at the close again)",
+     FIRSTRUN, "test_a_close_paid_by_a_later_commit_before_the_upload_passes", "extras/checks/shrink.py",
+     "        if at != sha and set(", "        if ST.git('rev-parse', '-q', '--verify', '@{upstream}', cwd=ctx.root).returncode and at != sha and set("),
     ("L098", "Test files, and files where a listed piece's map sends its cut code, don't count toward the tiny-file "
              "limit", FIRSTRUN, "test_tests_and_planned_splits_are_not_counted_as_tiny_files", "extras/checks/tiny.py",
      "    before |= asked_for(", "    before |= set() and asked_for("),

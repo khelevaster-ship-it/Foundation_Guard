@@ -290,19 +290,19 @@ def test_shrink_an_item_closes_when_its_plan_row_turns_done(tmp_path):
         "PROOF: an item marked done in the plan closed without its shrink: " + p.stdout
 
 
-# a close that still owes may be paid by a later commit, as long as the close isn't uploaded yet
+# a close that still owes may be paid by a later commit, and stays paid once uploaded
 def test_shrink_a_close_paid_by_the_next_commit_before_the_upload_passes(tmp_path):
     """The live trial: an item's close met its named shrinks, but a piece it also touched was paid one commit later; the
-    check stopped the upload on the close, and only a history rewrite could clear it. Nothing uploads owing either way."""
+    check stopped the upload on the close, and only a history rewrite could clear it. Then (7 Dec) a close paid that way
+    passed its upload, and every run after judged it at the close again. Payment is read from the history alone now."""
     r = shrink_repo(tmp_path, {"A.cpp": BIG})
     put(r, "A.cpp", BIG.replace("int a5 = 5;", "int a5 = 6;"), "work\n\nItem: T1\nItem-done: T1")
-    assert check(r).returncode == 1                                    # owing at the last commit: stops
+    p = check(r)
+    assert p.returncode == 1 and "no later commit has paid it" in p.stdout, p.stdout   # owing, nothing pays: stops
     put(r, "A.cpp", code("a", 75), "the cut, one commit later\n\nItem: T1")
     p = check(r)
-    assert p.returncode == 0, "PROOF: a shrink paid by a later commit before the upload still stopped it: " + p.stdout
-    r2 = shrink_repo(tmp_path / "up", {"A.cpp": BIG})
-    put(r2, "A.cpp", BIG.replace("int a5 = 5;", "int a5 = 6;"), "work\n\nItem: T1\nItem-done: T1")
-    assert sh("git push -q -u origin HEAD", r2).returncode == 0         # the close is on GitHub already: it stays owed
-    put(r2, "A.cpp", code("a", 75), "the cut\n\nItem: T1")
-    p = check(r2)
-    assert p.returncode == 1 and "item T1 closed with a shrink owed on file A.cpp" in p.stdout, p.stdout
+    assert p.returncode == 0, "PROOF: a shrink paid by a later commit still stopped the upload: " + p.stdout
+    assert sh("git push -q -u origin HEAD", r).returncode == 0           # uploaded: the answer must not change
+    put(r, "B.cpp", code("b", 3), "other work")
+    p = check(r)
+    assert p.returncode == 0, "PROOF: an uploaded close paid by a later commit failed again: " + p.stdout
