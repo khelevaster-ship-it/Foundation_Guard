@@ -1,6 +1,6 @@
 --- a/extras/checks/shrink.py
 +++ b/extras/checks/shrink.py
-@@ -640,7 +640,7 @@
+@@ -674,7 +674,7 @@
      from the history alone, so the answer never changes once that commit exists, uploaded or not."""
      keep = []
      for x, label, st, at, why in books.later:

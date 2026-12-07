@@ -306,3 +306,24 @@ def test_shrink_a_close_paid_by_the_next_commit_before_the_upload_passes(tmp_pat
     put(r, "B.cpp", code("b", 3), "other work")
     p = check(r)
     assert p.returncode == 0, "PROOF: an uploaded close paid by a later commit failed again: " + p.stdout
+
+
+# a rename (structure.py --rename) keeps the book's numbers and the shrink items owed under the old name
+def test_shrink_a_renamed_piece_keeps_its_numbers_and_its_owed_shrink(tmp_path):
+    """The owner's RN item (7 Dec): renaming a listed class or file made it a new oversized piece, and the shrink rule
+    lost what items owed on it. --rename moves the recorded key with its number, and items follow the new name."""
+    r = shrink_repo(tmp_path, {"A.cpp": BIG})
+    put(r, "A.cpp", BIG.replace("int a5 = 5;", "int a5 = 6;"), "work\n\nItem: T1")
+    p = sh(f'{PY} {FG}/structure.py --rename A=B "the rename item"', r)
+    assert p.returncode == 1 and "still measured" in p.stdout, "PROOF: a rename went through while A was still there: " + p.stdout
+    sh("git mv A.cpp B.cpp", r)
+    (r / "docs" / "maps" / "A.cpp.md").write_text("Piece: file B.cpp\nOwed-by: CUT\nGoes-to: src/new/**\n")
+    p = sh(f'{PY} {FG}/structure.py --rename A=B "the rename item"', r)
+    assert p.returncode == 0 and "files: A.cpp -> B.cpp" in p.stdout, p.stdout
+    _commit(r, "rename\n\nItem: RN")
+    p = check(r)
+    assert p.returncode == 0, "PROOF: a renamed piece failed as new or raised: " + p.stdout
+    _commit(r, "allow empty"); empty(r, "done\n\nItem-done: T1")
+    p = check(r)
+    assert p.returncode == 1 and "item T1 closed with a shrink owed on file B.cpp" in p.stdout, \
+        "PROOF: a shrink owed under the old name was lost at the rename: " + p.stdout

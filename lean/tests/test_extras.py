@@ -218,3 +218,38 @@ def test_tests_and_planned_splits_are_not_counted_as_tiny_files(tmp_path):
     assert ok and "5 new" in msg, msg                                # only the five unplanned non-test files count
     (d / "src" / "six.h").write_text(small); g("add", "-A"); g("commit", "-q", "-m", "y")
     assert not T.check(cfg)[0]                                       # a sixth unplanned one is still too many
+
+
+def test_a_renamed_piece_keeps_its_numbers_and_its_owed_shrink(tmp_path):
+    """The owner's RN item (7 Dec): renaming a listed class or file made it a new oversized piece, and the shrink rule lost
+    what items owed on it. --rename moves the recorded key with its number (refused while the old name is still measured),
+    and open items follow the new name."""
+    import subprocess
+    st = os.path.join(LEAN, "extras", "checks", "structure.py")
+    code = lambda n: "".join("int a%d = %d;\n" % (i, i) for i in range(n))
+    d = tmp_path / "p"
+    g = lambda *a: subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+    run = lambda *a: subprocess.run([sys.executable, st, *a], cwd=d, capture_output=True, text=True)
+    d.mkdir(); g("init", "-q", "-b", "work"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    cfg = {"gate_command": "true", "structure": {"include": ["**/*.cpp"], "max_file_lines": 50,
+           "max_class_lines": 10**6, "max_function_lines": 10**6, "min_duplicate_lines": 10**6, "base_ref": "none"}}
+    (d / "foundationguard.json").write_text(json.dumps(cfg)); (d / "A.cpp").write_text(code(100))
+    (d / "docs" / "maps").mkdir(parents=True)
+    (d / "docs" / "maps" / "A.md").write_text("Piece: file A.cpp\nOwed-by: CUT\nGoes-to: src/new/**\n")
+    g("add", "-A"); g("commit", "-qm", "files")
+    assert run("--baseline", "listed").returncode == 0
+    g("add", "-A"); g("commit", "-qm", "listed")
+    cfg["structure"]["shrink"] = {"on": True, "since": g("rev-parse", "HEAD").stdout.decode().strip()}
+    (d / "foundationguard.json").write_text(json.dumps(cfg)); g("add", "-A"); g("commit", "-qm", "on")
+    (d / "A.cpp").write_text(code(100).replace("a5 = 5", "a5 = 6")); g("add", "-A"); g("commit", "-qm", "work\n\nItem: T1")
+    p = run("--rename", "A=B", "the rename item")
+    assert p.returncode == 1 and "still measured" in p.stdout, p.stdout           # A.cpp is still there
+    g("mv", "A.cpp", "B.cpp")
+    (d / "docs" / "maps" / "A.md").write_text("Piece: file B.cpp\nOwed-by: CUT\nGoes-to: src/new/**\n")
+    p = run("--rename", "A=B", "the rename item")
+    assert p.returncode == 0 and "files: A.cpp -> B.cpp" in p.stdout, p.stdout
+    g("add", "-A"); g("commit", "-qm", "rename\n\nItem: RN")
+    assert run().returncode == 0, run().stdout                                    # not a new piece, nothing raised
+    g("commit", "-q", "--allow-empty", "-m", "done\n\nItem-done: T1")
+    p = run()
+    assert p.returncode == 1 and "item T1 closed with a shrink owed on file B.cpp" in p.stdout, p.stdout
