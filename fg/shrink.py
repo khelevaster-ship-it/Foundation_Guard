@@ -18,7 +18,7 @@ never disagree about what a code line is.
                 long functions by function_pct; a tangled function ends under the complexity and nesting limits; a
                 repeated block is gone. The measure is all lines, but code lines must fall by as much (deleting comments
                 earns nothing), and code moved into another listed piece makes that piece owe its own shrink. A close
-                not yet uploaded may be paid by a later commit: what counts is the last commit, so nothing uploads owing.
+                still owing is paid by the first later commit that brings the piece to its target; until then it fails.
   One-line fix  a fix commit that changes one line of a piece (added, removed or replaced) owes nothing.
   Bigger fix    a fix commit must bring a test (it changes a test file). It uploads at once; the growth becomes a
                 pay-later line, owed by the piece's own planned cut (the "Owed-by:" line of its map), not by the item.
@@ -78,13 +78,7 @@ class Repo:
     """The project's git history, read once per run (files at a commit are kept, so each is read once)."""
 
     def __init__(self, root, s):
-        self.root, self.s, self.blobs, self.up = root, s, {}, None
-
-    def uploaded(self, sha):
-        """True if the commit is already on the branch's upstream (GitHub), as git last saw it."""
-        if self.up is None:
-            self.up = ST.git("rev-parse", "--verify", "-q", "@{upstream}", cwd=self.root).stdout.strip()
-        return bool(self.up) and ST.git("merge-base", "--is-ancestor", sha, self.up, cwd=self.root).returncode == 0
+        self.root, self.s, self.blobs = root, s, {}
 
     def lines(self, rev, path):
         if (rev, path) not in self.blobs:
@@ -389,7 +383,7 @@ def event(ctx, sha, parent, msg, changed):
 class Books:
     def __init__(self):
         self.items, self.ledger, self.closed, self.restored, self.bad, self.fixes, self.cards = {}, [], set(), {}, [], 0, []
-        self.later = []                                   # closes still owing, not yet uploaded: judged at the last commit
+        self.later = []                                   # closes still owing: paid if a later commit meets the target
 
     def owed_lines(self, label, by=None):
         return sum(e["lines"] for e in self.ledger if e["piece"] == label and (by is None or e["owed_by"] == by))
@@ -459,8 +453,8 @@ def close(ctx, books, x, sha):
         _start(ctx, books, x, e["piece"], it["first"])
     for label, st in sorted(it["pieces"].items()):
         why = paid(ctx, books, x, label, st, summary(view(ctx, sha, label)))
-        if why and not BRK("shrink_close") and not BRK("shrink_paid_later") and not ctx.repo.uploaded(sha):
-            books.later.append((x, label, st, sha))       # a later commit before the upload may still pay it
+        if why and not BRK("shrink_close") and not BRK("shrink_paid_later"):
+            books.later.append((x, label, st, sha, why))  # a later commit may still pay it
         elif why and not BRK("shrink_close"):
             books.bad.append(f"{sha[:10]}: item {x} closed with a shrink owed on {label}: {why}")
         elif not why:
@@ -641,15 +635,22 @@ def _maps_missing(ctx, base):
             and kind_of(ctx, lb)[0] == "code" and lb not in ctx.maps]
 
 
-def settle_later(ctx, books):
-    """A close that still owed, not yet uploaded, is paid if the piece meets its target at the last commit (nothing
-    reaches GitHub owing); otherwise it fails as it would have at the close."""
-    for x, label, st, sha in books.later:
-        why = paid(ctx, books, x, label, st, summary(view(ctx, "HEAD", label)))
-        if why:
-            books.bad.append(f"{sha[:10]}: item {x} closed with a shrink owed on {label}: {why} (still owed at the last commit)")
-        else:
+def settle(ctx, books, sha, changed):
+    """A close still owing is paid by the first later commit that changes the piece and brings it to its target. Judged
+    from the history alone, so the answer never changes once that commit exists, uploaded or not."""
+    keep = []
+    for x, label, st, at, why in books.later:
+        if at != sha and set(paths_of(label, ctx.class_files, ctx.followed)) & set(changed) and \
+                not paid(ctx, books, x, label, st, summary(view(ctx, sha, label))):
             books.ledger = [e for e in books.ledger if not (e["piece"] == label and e["owed_by"] == x)]
+        else:
+            keep.append((x, label, st, at, why))
+    books.later = keep
+
+
+def unpaid(books):
+    for x, label, st, sha, why in books.later:
+        books.bad.append(f"{sha[:10]}: item {x} closed with a shrink owed on {label}: {why} (no later commit has paid it)")
 
 
 def books_for(cfg, s, cl):
@@ -665,7 +666,8 @@ def books_for(cfg, s, cl):
         ev = evs.get(sha) or event(ctx, sha, parent, msg, changed)
         evs[sha] = ev
         replay(ctx, books, ev)
-    settle_later(ctx, books)
+        settle(ctx, books, sha, changed)
+    unpaid(books)
     cache.update(kit=kit, events=evs)
     _keep_record(ctx, books, cache, since)
     _save_cache(ctx, cache)

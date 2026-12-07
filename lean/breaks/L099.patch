@@ -1,0 +1,11 @@
+--- a/extras/checks/shrink.py
++++ b/extras/checks/shrink.py
+@@ -640,7 +640,7 @@
+     from the history alone, so the answer never changes once that commit exists, uploaded or not."""
+     keep = []
+     for x, label, st, at, why in books.later:
+-        if at != sha and set(paths_of(label, ctx.class_files, ctx.followed)) & set(changed) and \
++        if ST.git('rev-parse', '-q', '--verify', '@{upstream}', cwd=ctx.root).returncode and at != sha and set(paths_of(label, ctx.class_files, ctx.followed)) & set(changed) and \
+                 not paid(ctx, books, x, label, st, summary(view(ctx, sha, label))):
+             books.ledger = [e for e in books.ledger if not (e["piece"] == label and e["owed_by"] == x)]
+         else:

@@ -1,11 +1,11 @@
 --- a/extras/checks/shrink.py
 +++ b/extras/checks/shrink.py
-@@ -460,7 +460,7 @@
+@@ -454,7 +454,7 @@
      for label, st in sorted(it["pieces"].items()):
          why = paid(ctx, books, x, label, st, summary(view(ctx, sha, label)))
-         if why and not BRK("shrink_close") and not BRK("shrink_paid_later") and not ctx.repo.uploaded(sha):
--            books.later.append((x, label, st, sha))       # a later commit before the upload may still pay it
-+            books.bad.append(label)       # a later commit before the upload may still pay it
+         if why and not BRK("shrink_close") and not BRK("shrink_paid_later"):
+-            books.later.append((x, label, st, sha, why))  # a later commit may still pay it
++            books.bad.append(label)  # a later commit may still pay it
          elif why and not BRK("shrink_close"):
              books.bad.append(f"{sha[:10]}: item {x} closed with a shrink owed on {label}: {why}")
          elif not why:
