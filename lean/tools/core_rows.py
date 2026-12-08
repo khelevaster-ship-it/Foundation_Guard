@@ -299,6 +299,13 @@ ROWS = [
     ("L101", "A rename moves the shrink rule's open items and pay-later lines to the new name, so what an item owes is "
              "not lost", FIRSTRUN, "test_a_renamed_piece_keeps_its_numbers_and_its_owed_shrink", "extras/checks/shrink.py",
      '    if not pairs or BRK("shrink_rename"):', "    if True:"),
+    ("L102", "A script file's arguments are words, not code: a kit script run with words like --rename isn't read as a "
+             "program writing the kit; code on the line (-c) or by stdin still is", FIRSTRUN,
+     "test_a_script_files_arguments_are_words_not_code", "fg/refuse.py",
+     "                if runs(s) and not runs_file(s) or", "                if runs(s) or"),
+    ("L103", "structure.py --rename --dry-run lists what would move and writes nothing", FIRSTRUN,
+     "test_a_renamed_piece_keeps_its_numbers_and_its_owed_shrink", "extras/checks/structure.py",
+     "    if dry:\n", "    if dry and False:\n"),
     ("L096", "Setup gives the AI tool one exact permission for the upload command and the owner's listed ones (a last \" *\" "
              "at most, no joiner), so a safe upload isn't the owner's paste", FIRSTRUN,
      "test_setup_lets_the_ai_tool_run_only_the_upload_command", "fg/setup.py",

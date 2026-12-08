@@ -245,6 +245,9 @@ def test_a_renamed_piece_keeps_its_numbers_and_its_owed_shrink(tmp_path):
     p = run("--rename", "A=B", "the rename item")
     assert p.returncode == 1 and "still measured" in p.stdout, p.stdout           # A.cpp is still there
     g("mv", "A.cpp", "B.cpp")
+    p = run("--rename", "A=B", "the rename item", "--dry-run")
+    assert p.returncode == 0 and "would rename" in p.stdout and "files: A.cpp -> B.cpp" in p.stdout, p.stdout
+    assert "A.cpp" in (d / "structure_baseline.json").read_text()                # a dry run writes nothing
     (d / "docs" / "maps" / "A.md").write_text("Piece: file B.cpp\nOwed-by: CUT\nGoes-to: src/new/**\n")
     p = run("--rename", "A=B", "the rename item")
     assert p.returncode == 0 and "files: A.cpp -> B.cpp" in p.stdout, p.stdout

@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -77,6 +77,7 @@
+@@ -75,6 +75,7 @@
  def heredocs(text):
      """(the command with every here-document body removed, the code inside them that runs). A body is data, except
      when a shell reads it, and except $( ) and backquotes in a body whose tag isn't quoted: those run."""

@@ -1,9 +1,9 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -681,7 +681,7 @@
+@@ -679,7 +679,7 @@
      if runs(stripped):                                # only the parts of the line that run a program, and the values
          keep = [s for s in shell_parts(stripped)       # they read: a grep pattern after a pipe is only words
-                 if runs(s) or re.match(r"\s*(export\s+)?[A-Za-z_]\w*=", s)]
+                 if runs(s) and not runs_file(s) or re.match(r"\s*(export\s+)?[A-Za-z_]\w*=", s)]
 -        chunks.append("\n".join(keep))
 +        chunks.append(stripped)
      while i < len(lines):
