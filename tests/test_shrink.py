@@ -327,3 +327,25 @@ def test_shrink_a_renamed_piece_keeps_its_numbers_and_its_owed_shrink(tmp_path):
     p = check(r)
     assert p.returncode == 1 and "item T1 closed with a shrink owed on file B.cpp" in p.stdout, \
         "PROOF: a shrink owed under the old name was lost at the rename: " + p.stdout
+
+
+TANGLED = "int tangled(int x) {\n" + "".join(f"    if (x > {i}) {{ x += {i}; }}\n" for i in range(8)) + "    return x;\n}\n"
+
+
+def test_shrink_a_renamed_tangle_is_not_a_hand_added_entry(tmp_path):
+    """The owner's RN item (8 Dec): --rename moved 11 tangle and 2 repeated-block keys, and each then read as "added by
+    hand"; only files, classes and functions had the rename excuse. A tangle key added by hand still fails."""
+    r = shrink_repo(tmp_path, {"A.cpp": TANGLED + BIG}, limits={"max_complexity": 3})
+    base = json.loads((r / "structure_baseline.json").read_text())
+    assert any(k.startswith("A.cpp") for k in base["tangle"]), base
+    (r / "A.cpp").write_text(TANGLED.replace("tangled", "knotted") + BIG)
+    p = sh(f'{PY} {FG}/structure.py --rename tangled=knotted "the rename item"', r)
+    assert p.returncode == 0 and "tangle: A.cpp::tangled -> A.cpp::knotted" in p.stdout, p.stdout
+    _commit(r, "rename\n\nItem: RN")
+    p = check(r)
+    assert p.returncode == 0, "PROOF: a renamed tangle key read as added by hand: " + p.stdout
+    b = json.loads((r / "structure_baseline.json").read_text())
+    b["tangle"]["C.cpp::other"] = [9, 9]
+    (r / "structure_baseline.json").write_text(json.dumps(b)); _commit(r, "by hand")
+    p = check(r)
+    assert p.returncode == 1 and "C.cpp::other" in p.stdout and "by hand" in p.stdout, p.stdout

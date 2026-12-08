@@ -306,6 +306,10 @@ ROWS = [
     ("L103", "structure.py --rename --dry-run lists what would move and writes nothing", FIRSTRUN,
      "test_a_renamed_piece_keeps_its_numbers_and_its_owed_shrink", "extras/checks/structure.py",
      "    if dry:\n", "    if dry and False:\n"),
+    ("L104", "A --rename of a tangle or repeated-block key is not read as an entry added by hand; one added by hand "
+             "still fails", FIRSTRUN, "test_a_renamed_tangle_is_not_a_hand_added_entry", "extras/checks/shrink.py",
+     '           if lb.split(" ", 1)[0] in SIZED or not BRK("rename_tangle_dup")}',
+     '           if lb.split(" ", 1)[0] in SIZED}'),
     ("L096", "Setup gives the AI tool one exact permission for the upload command and the owner's listed ones (a last \" *\" "
              "at most, no joiner), so a safe upload isn't the owner's paste", FIRSTRUN,
      "test_setup_lets_the_ai_tool_run_only_the_upload_command", "fg/setup.py",

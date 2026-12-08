@@ -256,3 +256,32 @@ def test_a_renamed_piece_keeps_its_numbers_and_its_owed_shrink(tmp_path):
     g("commit", "-q", "--allow-empty", "-m", "done\n\nItem-done: T1")
     p = run()
     assert p.returncode == 1 and "item T1 closed with a shrink owed on file B.cpp" in p.stdout, p.stdout
+
+
+def test_a_renamed_tangle_is_not_a_hand_added_entry(tmp_path):
+    """The owner's RN item (8 Dec): --rename moved tangle and repeated-block keys, and each then read as "added by hand";
+    only files, classes and functions had the rename excuse. A tangle key added by hand still fails."""
+    import subprocess
+    st = os.path.join(LEAN, "extras", "checks", "structure.py")
+    tangled = "int tangled(int x) {\n" + "".join("    if (x > %d) { x += %d; }\n" % (i, i) for i in range(8)) + "    return x;\n}\n"
+    d = tmp_path / "p"
+    g = lambda *a: subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+    run = lambda *a: subprocess.run([sys.executable, st, *a], cwd=d, capture_output=True, text=True)
+    d.mkdir(); g("init", "-q", "-b", "work"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    cfg = {"gate_command": "true", "structure": {"include": ["**/*.cpp"], "max_file_lines": 10**6, "max_complexity": 3,
+           "max_class_lines": 10**6, "max_function_lines": 10**6, "min_duplicate_lines": 10**6, "base_ref": "none"}}
+    (d / "foundationguard.json").write_text(json.dumps(cfg)); (d / "A.cpp").write_text(tangled)
+    g("add", "-A"); g("commit", "-qm", "files")
+    assert run("--baseline", "listed").returncode == 0
+    g("add", "-A"); g("commit", "-qm", "listed")
+    cfg["structure"]["shrink"] = {"on": True, "since": g("rev-parse", "HEAD").stdout.decode().strip()}
+    (d / "foundationguard.json").write_text(json.dumps(cfg)); g("add", "-A"); g("commit", "-qm", "on")
+    (d / "A.cpp").write_text(tangled.replace("tangled", "knotted"))
+    p = run("--rename", "tangled=knotted", "the rename item")
+    assert p.returncode == 0 and "tangle: A.cpp::tangled -> A.cpp::knotted" in p.stdout, p.stdout
+    g("add", "-A"); g("commit", "-qm", "rename\n\nItem: RN")
+    assert run().returncode == 0, run().stdout                                    # a renamed tangle isn't hand-added
+    b = json.loads((d / "structure_baseline.json").read_text()); b["tangle"]["C.cpp::other"] = [9, 9]
+    (d / "structure_baseline.json").write_text(json.dumps(b)); g("add", "-A"); g("commit", "-qm", "by hand")
+    p = run()
+    assert p.returncode == 1 and "C.cpp::other" in p.stdout and "by hand" in p.stdout, p.stdout
