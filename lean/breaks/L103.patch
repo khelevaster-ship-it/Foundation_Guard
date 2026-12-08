@@ -1,0 +1,11 @@
+--- a/extras/checks/structure.py
++++ b/extras/checks/structure.py
+@@ -931,7 +931,7 @@
+         base.setdefault("renames", []).append([old, new])
+     if not moved:
+         return "STRUCTURE: no recorded key names " + ", ".join(o for o, _ in pairs) + "; nothing renamed", False
+-    if dry:
++    if dry and False:
+         return "STRUCTURE: --dry-run, nothing written; it would rename, numbers kept:\n  " + "\n  ".join(moved), True
+     json.dump(base, open(baseline_path(cfg, s), "w", encoding="utf-8"), indent=1, sort_keys=True)
+     with open(os.path.join(cfg["_root"], "STRUCTURE_LOG.md"), "a", encoding="utf-8") as f:

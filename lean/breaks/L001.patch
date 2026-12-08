@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -294,7 +294,7 @@
+@@ -290,7 +290,7 @@
                        "try again in a moment")
      except OSError:
          return True
@@ -8,4 +8,4 @@
 +    return False
  
  
- # ---------- git ----------
+ def git_args(w):

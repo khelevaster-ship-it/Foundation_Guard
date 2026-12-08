@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -544,7 +544,7 @@
+@@ -535,7 +535,7 @@
      joined = " ".join(w).replace("\\", "/")
      if any(t == "--owner-yes" or t.startswith("--owner-yes=") for t in w):
          return "the owner's yes is given by the owner in their own terminal, never by a helper"

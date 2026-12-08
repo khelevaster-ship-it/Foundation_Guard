@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -338,7 +338,7 @@
+@@ -332,7 +332,7 @@
      sub, args, settings = git_args(w)
      if any(HOOKY.match(s) for s in settings):
          return HOOKS_OFF

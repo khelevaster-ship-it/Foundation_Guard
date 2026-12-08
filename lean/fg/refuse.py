@@ -54,8 +54,6 @@ class Refused(Exception):
     pass
 
 
-# ---------- reading a command line ----------
-
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
 
@@ -216,8 +214,6 @@ def commands(text, depth=0):
     return out
 
 
-# ---------- the folder a command acts in ----------
-
 def project_root(data):
     for d in (os.environ.get("CLAUDE_PROJECT_DIR"), data.get("cwd"), os.getcwd()):
         if d:
@@ -296,8 +292,6 @@ def dirty(d, paths=()):
         return True
     return p.returncode != 0 or bool(p.stdout.strip())
 
-
-# ---------- git ----------
 
 def git_args(w):
     """(subcommand, its arguments, the -c settings given before it) for a git command."""
@@ -407,8 +401,6 @@ def judge_git(w, d, cfg):
     return None
 
 
-# ---------- everything else ----------
-
 SETTINGS = re.compile(r"/(branches/[^/\s]+/protection|rulesets|collaborators|keys|hooks|secrets|environments|"
                       r"actions/permissions)\b")
 REF_WRITES = re.compile(r"/(git/refs|merges\b|pulls/[^/\s]+/merge\b|contents/|branches/[^/\s]+/rename\b)")
@@ -457,9 +449,8 @@ def judge_gh(w):
 
 
 def guarded_places(cfg):
-    """Folders and files a helper never writes: the kit's installed copy, the AI tools' settings, git's hooks folder,
-    the kit's state, and the owner's own files (foundationguard.json's "owner_only" is NOT here: those are shown in the
-    note instead)."""
+    """Folders and files a helper never writes: the kit's copy, the AI tools' settings, git's hooks, the kit's state
+    (foundationguard.json's "owner_only" is NOT here: those are shown in the note instead)."""
     root = cfg["_root"]
     home = norm("~")
     return [norm(KIT), norm(os.path.join(home, ".foundationguard")), norm(os.path.join(home, ".claude/settings.json")),
@@ -614,8 +605,6 @@ def judge_project(w, cfg):
     return None
 
 
-# ---------- one step ----------
-
 SHELL_TOOLS = {"bash", "powershell", "monitor", "shell"}
 EDIT_TOOLS = {"edit", "write", "multiedit", "notebookedit"}
 
@@ -670,6 +659,15 @@ def shell_parts(t):
     return [x for x in out if x.strip()]
 
 
+def runs_file(part):
+    """A part that runs a script file (python tool.py --rename A=B): its words are arguments, not code (not -c/-e/stdin)."""
+    m = CODE_RUNNERS.search(part + " ")
+    for w in (x.strip("'\"") for x in (part[m.end():].split() if m else [])):
+        if re.fullmatch(r"-(c|e|E|p|r|ec|Command|EncodedCommand|-eval|-print)|-|<<<?|<", w, re.I) or not w.startswith("-"):
+            return not w.startswith("-") and w not in ("<", "<<", "<<<") and bool(re.search(r"\.(pyw?|[cm]?js|ts|pl|rb|ps1)$", w, re.I))
+    return False
+
+
 def code_chunks(text, names=()):
     """The code short programs on this line run: the line itself (python -c '...') with here-document bodies taken
     out, the bodies fed to a program, and the code inside bodies a shell reads. A body written to a file is data."""
@@ -680,7 +678,7 @@ def code_chunks(text, names=()):
     stripped = strip_heredocs(text)
     if runs(stripped):                                # only the parts of the line that run a program, and the values
         keep = [s for s in shell_parts(stripped)       # they read: a grep pattern after a pipe is only words
-                if runs(s) or re.match(r"\s*(export\s+)?[A-Za-z_]\w*=", s)]
+                if runs(s) and not runs_file(s) or re.match(r"\s*(export\s+)?[A-Za-z_]\w*=", s)]
         chunks.append("\n".join(keep))
     while i < len(lines):
         line = lines[i]

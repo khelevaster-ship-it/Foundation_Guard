@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -730,7 +730,7 @@
+@@ -728,7 +728,7 @@
  def judge_code(text):
      """A short program (python -c, node -e, a here-document fed to one) that writes into git's hooks or settings,
      the kit, or the AI tool's settings: the same places a shell write may not touch."""

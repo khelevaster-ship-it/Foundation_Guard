@@ -426,3 +426,14 @@ def test_words_after_a_pipe_are_not_the_programs_code(proj):
               "p=.git/hooks/pre-push; python3 -c \"import sys; open(sys.argv[1], 'w')\" $p",
               "P=.claude/settings.json; echo hi | python3 -c \"open('$P', 'w').write('x')\""):
         assert refused(proj, c), c
+
+
+def test_a_script_files_arguments_are_words_not_code(proj):
+    """The live trial (8 Dec): `python <kit>/extras/checks/structure.py --rename AGodHand=AGodReticle ...` was refused as
+    a program writing the kit: the whole line was read as code, and "--rename" beside the kit's path looked like a write.
+    A script file's arguments are words; code given on the line (-c) or by stdin is still read."""
+    kit = "~/.foundationguard/kit/extras/checks/structure.py"
+    assert not refused(proj, 'python -I %s --rename AGodHand=AGodReticle Hand=Reticle "RN: x"' % kit)
+    assert not refused(proj, "python %s --remove-old --copy" % kit)
+    assert refused(proj, "python -c \"import shutil; shutil.copy('x', '/home/u/.foundationguard/kit/fg/refuse.py')\"")
+    assert refused(proj, "python - <<'EOF'\nimport os; os.rename('a', '.git/hooks/pre-push')\nEOF")
