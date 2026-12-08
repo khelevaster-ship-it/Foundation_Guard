@@ -304,6 +304,14 @@ def owed_by(ctx, label):
 
 
 # ---------- one commit ----------
+def _value(base, label):
+    """A piece's recorded number: lines for a file, class or function; [branches, nesting] for a tangle; a repeat's size."""
+    kind, name = label.split(" ", 1)
+    if kind in SIZED:
+        return recorded(base, label)
+    return base["tangle" if kind == "tangle" else "duplicates"].get(name)
+
+
 def _baseline_raises(ctx, before, after):
     """[(label, old, new)] for every number raised and every entry added in the size list by a commit."""
     out = []
@@ -391,7 +399,8 @@ def event(ctx, sha, parent, msg, changed):
     log = ST.git("diff", parent, sha, "--", "STRUCTURE_LOG.md", cwd=ctx.root).stdout if parent else ""
     ev["logged"] = bool(re.search(r"^\+.*baseline (written|entry added)", log, re.M))
     ev["renamed"] = after["renames"][len(before["renames"]):] if after["renames"][:len(before["renames"])] == before["renames"] else []
-    was = {renamed(lb, ev["renamed"]): recorded(before, lb) for lb in pieces(before) if lb.split(" ", 1)[0] in SIZED}
+    was = {renamed(lb, ev["renamed"]): _value(before, lb) for lb in pieces(before)
+           if lb.split(" ", 1)[0] in SIZED or not BRK("rename_tangle_dup")}
     ev["raised"] = [r for r in _baseline_raises(ctx, before, after) if not _moved_entry(before, r[0], r[2])
                     and not (r[0] in was and was[r[0]] is not None and not _above(r[2], was[r[0]]))]
     m = REVERT.search(msg)
