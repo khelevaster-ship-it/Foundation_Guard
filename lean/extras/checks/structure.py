@@ -30,6 +30,10 @@ must meet the limits.
   python fg/structure.py                     check (exit 1 on a failure)
   python fg/structure.py --ratchet           lower the baseline to today's sizes (only ever tightens)
   python fg/structure.py --baseline "why"    (re)write the baseline: logged with its reason in STRUCTURE_LOG.md
+  python fg/structure.py --rename OLD=NEW [OLD2=NEW2 ...] "why"   follow a rename: every recorded key that names OLD
+                                             (a word in a file path, class or function) is renamed NEW with its numbers
+                                             kept, logged in STRUCTURE_LOG.md; refused while anything measured still
+                                             names OLD. Never raises a number. The shrink rule carries items across it.
   python fg/structure.py --shrink            the shrink rule's own report: owed shrinks, pay-later lines, its books
   python fg/structure.py --shrink --add PATH "why"   list a file that sits exactly at max_file_lines (the owner's box)
 The shrink rule (fg/shrink.py, "structure" -> "shrink"): a listed piece an item changes must be smaller when it closes.
@@ -890,13 +894,48 @@ def write_baseline(cfg, s, fl, cl, fn, reason, ratchet):
                 CL.log(cfg, "structure ratchet", line, "fg/structure.py --ratchet", "the size and design baseline only tightens")
             except Exception:
                 pass
-    json.dump({"files": of, "classes": oc, "functions": ofn, **db}, open(baseline_path(cfg, s), "w", encoding="utf-8"), indent=1, sort_keys=True)
+    keep = {"renames": load_baseline(cfg, s).get("renames")} if load_baseline(cfg, s).get("renames") else {}
+    json.dump({"files": of, "classes": oc, "functions": ofn, **db, **keep}, open(baseline_path(cfg, s), "w", encoding="utf-8"), indent=1, sort_keys=True)
     if not ratchet:
         with open(os.path.join(cfg["_root"], "STRUCTURE_LOG.md"), "a", encoding="utf-8") as f:
             f.write(f"- {datetime.date.today()}: baseline written ({len(of)} files, {len(oc)} classes, {len(ofn)} functions over the limits). Reason: {reason}\n")
     import steps as SP                                 # 12 Nov: a ratchet only tightens; the check after the step keeps it
     SP.recorded(cfg, [baseline_path(cfg, s), os.path.join(cfg["_root"], "STRUCTURE_LOG.md")])
     return len(of), len(oc)
+
+def word_rename(text, old, new):
+    return re.sub(r"(?<![A-Za-z0-9_])" + re.escape(old) + r"(?![A-Za-z0-9_])", new, text)
+
+
+TABLES = ("files", "classes", "functions", "tangle", "duplicates")
+
+
+def rename_book(cfg, s, pairs, reason):
+    """Rename recorded keys after a code rename (the owner's RN item, 7 Dec 2026): same numbers, logged, history kept in
+    the book's "renames" list for the shrink rule. Returns (message, ok)."""
+    fl, cl, fn = measure(cfg, s)
+    base = load_baseline(cfg, s); moved = []
+    for old, new in pairs:
+        live = [k for k in list(fl) + list(cl) + list(fn) if word_rename(k, old, new) != k]
+        if live and not BREAK_S("rename_live"):
+            return f"STRUCTURE: nothing renamed: {old} is still measured in {', '.join(sorted(live)[:5])}", False
+        for t in TABLES:
+            tab = base.get(t) or {}
+            for k in [k for k in tab if word_rename(k, old, new) != k]:
+                nk = word_rename(k, old, new)
+                if nk in tab:
+                    return f"STRUCTURE: nothing renamed: {nk} is already recorded", False
+                tab[nk] = tab.pop(k); moved.append(f"{t}: {k} -> {nk}")
+            base[t] = tab
+        base.setdefault("renames", []).append([old, new])
+    if not moved:
+        return "STRUCTURE: no recorded key names " + ", ".join(o for o, _ in pairs) + "; nothing renamed", False
+    json.dump(base, open(baseline_path(cfg, s), "w", encoding="utf-8"), indent=1, sort_keys=True)
+    with open(os.path.join(cfg["_root"], "STRUCTURE_LOG.md"), "a", encoding="utf-8") as f:
+        f.write(f"- {datetime.date.today()}: baseline keys renamed ({', '.join(o + ' -> ' + n for o, n in pairs)}; "
+                f"{len(moved)} entries, numbers kept). Reason: {reason}\n")
+    return "STRUCTURE: renamed in the size book, numbers kept:\n  " + "\n  ".join(moved), True
+
 
 def dup_key(d):
     return f"{d[0]} <-> {d[3]}"
@@ -930,6 +969,12 @@ def main(argv):
     if "--shrink" in argv:
         import shrink as SH
         return SH.main(cfg, s, [a for a in argv if a != "--shrink"])
+    if "--rename" in argv:
+        pairs = [tuple(a.split("=", 1)) for a in argv if "=" in a and not a.startswith("--")]
+        reason = " ".join(a for a in argv if not a.startswith("--") and "=" not in a)
+        if not pairs or not all(o and n for o, n in pairs) or not reason:
+            print('STRUCTURE: --rename OLD=NEW [OLD2=NEW2 ...] "why"'); return 1
+        msg, ok = rename_book(cfg, s, pairs, reason); print(msg); return 0 if ok else 1
     if "--baseline" in argv or "--ratchet" in argv:
         ratchet = "--ratchet" in argv
         reason = " ".join(a for a in argv if not a.startswith("--"))

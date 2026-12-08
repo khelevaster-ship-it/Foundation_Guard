@@ -93,7 +93,7 @@ class Repo:
         except ValueError:
             b = {}
         return {"files": b.get("files") or {}, "classes": b.get("classes") or {}, "functions": b.get("functions") or {},
-                "tangle": b.get("tangle") or {}, "duplicates": b.get("duplicates") or {}}
+                "tangle": b.get("tangle") or {}, "duplicates": b.get("duplicates") or {}, "renames": b.get("renames") or []}
 
     def commits(self, since):
         """[(sha, parent, message, changed paths)] on the first-parent line from since (not included) to HEAD, oldest first."""
@@ -338,13 +338,17 @@ def _moved_entry(before, label, new):
     return any(not _above(new, v) for v in olds)
 
 
-def _touches(ctx, sha, parent, changed, base):
-    """{label: what the commit did to it} for every listed piece whose code lines it changed."""
+def _touches(ctx, sha, parent, changed, base, pairs=()):
+    """{label: what the commit did to it} for every listed piece whose code lines it changed (a renamed piece is read
+    under its new name after the commit, so a rename is no cut)."""
     out = {}
     for label in pieces(base):
-        if not set(paths_of(label, ctx.class_files, ctx.followed)) & set(changed):
+        new = renamed(label, pairs) if not BRK("shrink_rename") else label
+        if not set(paths_of(label, ctx.class_files, ctx.followed) + paths_of(new, ctx.class_files, ctx.followed)) & set(changed):
             continue
-        b, a = view(ctx, parent, label, changed), view(ctx, sha, label, changed)
+        b, a = view(ctx, parent, label, changed), view(ctx, sha, new, changed)
+        if new != label:                                   # the renamed words alone are no change to the piece
+            b = dict(b, code=[renamed("x " + l, pairs)[2:] for l in b["code"]], all=[renamed("x " + l, pairs)[2:] for l in b["all"]])
         cb, ca = collections.Counter(b["code"]), collections.Counter(a["code"])
         if cb == ca:
             continue
@@ -352,6 +356,27 @@ def _touches(ctx, sha, parent, changed, base):
         out[label] = {"before": summary(b), "after": summary(a), "a_all": sum((aa - ab).values()), "r_all": sum((ab - aa).values()),
                       "add": _h(list((ca - cb).elements())), "rem": _h(list((cb - ca).elements()))}
     return out
+
+
+def renamed(label, pairs):
+    """A piece's label after the book's renames (structure.py --rename): each OLD word becomes NEW."""
+    kind, name = label.split(" ", 1)
+    for old, new in pairs:
+        name = ST.word_rename(name, old, new)
+    return kind + " " + name
+
+
+def _rekey(ctx, books, pairs):
+    """After a rename commit, every open item, pay-later line and settling close follows its piece's new name."""
+    if not pairs or BRK("shrink_rename"):
+        return
+    for it in books.items.values():
+        it["pieces"] = {renamed(lb, pairs): st for lb, st in it["pieces"].items()}
+    for e in books.ledger:
+        e["piece"] = renamed(e["piece"], pairs)
+    books.later = [(x, renamed(lb, pairs), st, sha, why) for x, lb, st, sha, why in books.later]
+    books.restored = {renamed(lb, pairs): n for lb, n in books.restored.items()}
+    ctx.retired = {renamed(lb, pairs) for lb in ctx.retired}
 
 
 def event(ctx, sha, parent, msg, changed):
@@ -365,7 +390,10 @@ def event(ctx, sha, parent, msg, changed):
     ev["test"] = any(AD.is_test_file(p, ctx.cfg) for p in changed)
     log = ST.git("diff", parent, sha, "--", "STRUCTURE_LOG.md", cwd=ctx.root).stdout if parent else ""
     ev["logged"] = bool(re.search(r"^\+.*baseline (written|entry added)", log, re.M))
-    ev["raised"] = [r for r in _baseline_raises(ctx, before, after) if not _moved_entry(before, r[0], r[2])]
+    ev["renamed"] = after["renames"][len(before["renames"]):] if after["renames"][:len(before["renames"])] == before["renames"] else []
+    was = {renamed(lb, ev["renamed"]): recorded(before, lb) for lb in pieces(before) if lb.split(" ", 1)[0] in SIZED}
+    ev["raised"] = [r for r in _baseline_raises(ctx, before, after) if not _moved_entry(before, r[0], r[2])
+                    and not (r[0] in was and was[r[0]] is not None and not _above(r[2], was[r[0]]))]
     m = REVERT.search(msg)
     if m and parent:
         cut = ST.git("rev-parse", "--verify", "-q", m.group(1), cwd=ctx.root).stdout.strip()
@@ -374,7 +402,7 @@ def event(ctx, sha, parent, msg, changed):
             pre = ctx.repo.baseline(cut + "^")
             ev["restore"] = {lb: recorded(pre, lb) for lb in pieces(pre) if lb.split(" ", 1)[0] in SIZED}
     if parent:
-        ev["touch"] = _touches(ctx, sha, parent, changed, before)
+        ev["touch"] = _touches(ctx, sha, parent, changed, before, ev["renamed"])
     ev["followed"] = dict(ctx.followed)
     return ev
 
@@ -546,6 +574,7 @@ def replay(ctx, books, ev):
         _restore_room(ctx, books, ev)
         return
     x = _apply_touches(ctx, books, ev, (ev["work"] or ev["fix"] or [None])[0])
+    _rekey(ctx, books, ev.get("renamed"))
     _retiring_owed(ctx, books, ev, x)
     for c in ev["closes"] + ([x] if x and x.startswith("commit ") else []):
         close(ctx, books, c, ev["sha"])
@@ -569,6 +598,11 @@ class Ctx:
         self.cfg, self.s, self.root, self.sh = cfg, s, cfg["_root"], settings(s)
         self.repo, self.followed, self.retired = Repo(self.root, s), {}, set()
         self.class_files = {k: v["files"] for k, v in (cl or {}).items()}
+        for old, new in reversed(self.repo.baseline("HEAD")["renames"]):       # a renamed class's files, under its old name
+            for k in list(self.class_files):
+                back = ST.word_rename(k, new, old)
+                if back != k:
+                    self.class_files.setdefault(back, self.class_files[k])
         self.maps = load_maps(self.root, self.sh)
 
 

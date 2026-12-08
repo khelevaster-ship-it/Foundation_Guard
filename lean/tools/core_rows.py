@@ -9,7 +9,7 @@ test must then fail; without the break it must pass.
   python tools/core_rows.py --prove     prove every row (or --prove L005 L006 ...)
   python tools/core_rows.py --check     the patches still apply and APPROVED.md matches the list (quick, no tests run)
 """
-import difflib, os, shutil, subprocess, sys, tempfile
+import difflib, os, re, shutil, subprocess, sys, tempfile
 
 LEAN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE1 = '"Build lean, with the 4 changes" (owner, 1 Dec 2026, gate 1)'
@@ -292,6 +292,13 @@ ROWS = [
     ("L098", "Test files, and files where a listed piece's map sends its cut code, don't count toward the tiny-file "
              "limit", FIRSTRUN, "test_tests_and_planned_splits_are_not_counted_as_tiny_files", "extras/checks/tiny.py",
      "    before |= asked_for(", "    before |= set() and asked_for("),
+    ("L100", "Renaming the size book's keys (structure.py --rename) is refused while anything measured still names the old "
+             "word, so a rename can't hide a second piece", FIRSTRUN,
+     "test_a_renamed_piece_keeps_its_numbers_and_its_owed_shrink", "extras/checks/structure.py",
+     '        if live and not BREAK_S("rename_live"):', "        if False:"),
+    ("L101", "A rename moves the shrink rule's open items and pay-later lines to the new name, so what an item owes is "
+             "not lost", FIRSTRUN, "test_a_renamed_piece_keeps_its_numbers_and_its_owed_shrink", "extras/checks/shrink.py",
+     '    if not pairs or BRK("shrink_rename"):', "    if True:"),
     ("L096", "Setup gives the AI tool one exact permission for the upload command and the owner's listed ones (a last \" *\" "
              "at most, no joiner), so a safe upload isn't the owner's paste", FIRSTRUN,
      "test_setup_lets_the_ai_tool_run_only_the_upload_command", "fg/setup.py",
@@ -376,7 +383,7 @@ def check():
             if f.read() != patch_text(rid, path, old, new):
                 bad.append(rid + ": its patch is out of date (python tools/core_rows.py --write)")
     with open(os.path.join(LEAN, "APPROVED.md"), encoding="utf-8") as f:
-        if f.read().count("| L0") != len(ROWS):
+        if len(re.findall(r"^\| L\d{3} \|", f.read(), re.M)) != len(ROWS):
             bad.append("APPROVED.md doesn't match the list")
     print("\n".join(bad) or "every break applies; APPROVED.md matches")
     return 1 if bad else 0

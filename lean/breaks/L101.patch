@@ -1,0 +1,11 @@
+--- a/extras/checks/shrink.py
++++ b/extras/checks/shrink.py
+@@ -368,7 +368,7 @@
+ 
+ def _rekey(ctx, books, pairs):
+     """After a rename commit, every open item, pay-later line and settling close follows its piece's new name."""
+-    if not pairs or BRK("shrink_rename"):
++    if True:
+         return
+     for it in books.items.values():
+         it["pieces"] = {renamed(lb, pairs): st for lb, st in it["pieces"].items()}
