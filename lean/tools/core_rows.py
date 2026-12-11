@@ -310,6 +310,10 @@ ROWS = [
              "still fails", FIRSTRUN, "test_a_renamed_tangle_is_not_a_hand_added_entry", "extras/checks/shrink.py",
      '           if lb.split(" ", 1)[0] in SIZED or not BRK("rename_tangle_dup")}',
      '           if lb.split(" ", 1)[0] in SIZED}'),
+    ("L105", "A function moved to another file and cut in the same commit starts its owed shrink at its size before the "
+             "commit, not at 0", FIRSTRUN, "test_a_function_moved_and_cut_in_one_commit_starts_where_it_was",
+     "extras/checks/shrink.py", "        v = before or summary(view(ctx, rev, label, look))",
+     "        v = summary(view(ctx, rev, label))"),
     ("L096", "Setup gives the AI tool one exact permission for the upload command and the owner's listed ones (a last \" *\" "
              "at most, no joiner), so a safe upload isn't the owner's paste", FIRSTRUN,
      "test_setup_lets_the_ai_tool_run_only_the_upload_command", "fg/setup.py",

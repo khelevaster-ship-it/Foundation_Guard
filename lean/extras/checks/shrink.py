@@ -476,11 +476,13 @@ def paid(ctx, books, x, label, st, end):
     return why + (f", {owed} of them pay-later lines it owes" if owed else "")
 
 
-def _start(ctx, books, x, label, rev):
+def _start(ctx, books, x, label, rev, before=None):
     it = books.items[x]
     if label not in it["pieces"]:
-        it["pieces"][label] = {"start": summary(view(ctx, rev, label)), "recorded": recorded(ctx.repo.baseline(rev), label),
-                               "add": [], "rem": []}
+        keep, look = dict(ctx.followed), () if BRK("shrink_moved_start") else paths_of(label, {})
+        v = before or summary(view(ctx, rev, label, look))  # a function moved later is read where it was at rev
+        ctx.followed.clear(); ctx.followed.update(keep)
+        it["pieces"][label] = {"start": v, "recorded": recorded(ctx.repo.baseline(rev), label), "add": [], "rem": []}
     return it["pieces"][label]
 
 
@@ -527,7 +529,7 @@ def _work_touch(ctx, books, ev, x, label, t):
         books.bad.append(f"{ev['sha'][:10]}: work on {label} waits: its pay-later lines are at the cap "
                          f"({len(books.open_lines(label))} open, {books.owed_lines(label)} lines); the owner's card: "
                          f"pull its cut forward, yes or no (answer in structure.shrink.cap_answered)")
-    st = _start(ctx, books, x, label, ev["parent"])
+    st = _start(ctx, books, x, label, ev["parent"], None if BRK("shrink_moved_start") else t["before"])
     st["add"] += t["add"]; st["rem"] += t["rem"]
 
 

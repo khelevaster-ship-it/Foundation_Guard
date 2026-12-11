@@ -285,3 +285,33 @@ def test_a_renamed_tangle_is_not_a_hand_added_entry(tmp_path):
     (d / "structure_baseline.json").write_text(json.dumps(b)); g("add", "-A"); g("commit", "-qm", "by hand")
     p = run()
     assert p.returncode == 1 and "C.cpp::other" in p.stdout and "by hand" in p.stdout, p.stdout
+
+
+def test_a_function_moved_and_cut_in_one_commit_starts_where_it_was(tmp_path):
+    """The owner's TD4 item (10 Dec): a 658-line function moved to its own file and cut to 12 lines in one commit; its
+    start was read in the new file before the commit, found nothing, and the close asked for "at most -66"."""
+    import subprocess
+    st = os.path.join(LEAN, "extras", "checks", "structure.py")
+    body = "void Big() {\n" + "".join("    int b%d = %d;\n" % (i, i) for i in range(30)) + "}\n"
+    d = tmp_path / "p"
+    g = lambda *a: subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+    run = lambda *a: subprocess.run([sys.executable, st, *a], cwd=d, capture_output=True, text=True)
+    d.mkdir(); g("init", "-q", "-b", "work"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    cfg = {"gate_command": "true", "structure": {"include": ["**/*.cpp"], "max_file_lines": 10**6, "max_class_lines": 10**6,
+           "max_function_lines": 20, "min_duplicate_lines": 10**6, "base_ref": "none"}}
+    (d / "foundationguard.json").write_text(json.dumps(cfg)); (d / "A.cpp").write_text(body)
+    (d / "docs" / "maps").mkdir(parents=True)
+    (d / "docs" / "maps" / "Big.md").write_text("Piece: function A.cpp::Big\nOwed-by: CUT\nGoes-to: src/new/**\n")
+    g("add", "-A"); g("commit", "-qm", "files")
+    assert run("--baseline", "listed").returncode == 0
+    g("add", "-A"); g("commit", "-qm", "listed")
+    cfg["structure"]["shrink"] = {"on": True, "since": g("rev-parse", "HEAD").stdout.decode().strip()}
+    (d / "foundationguard.json").write_text(json.dumps(cfg)); g("add", "-A"); g("commit", "-qm", "on")
+    (d / "A.cpp").write_text(""); (d / "M.cpp").write_text("void Big() {\n    int b0 = 0;\n}\n")
+    g("add", "-A"); g("commit", "-qm", "moved and cut\n\nItem: T1")
+    g("commit", "-q", "--allow-empty", "-m", "done\n\nItem-done: T1")
+    p = run()
+    assert p.returncode == 0, p.stdout                                  # not "at most -3"
+    (d / "M.cpp").write_text(body); g("add", "-A"); g("commit", "-qm", "grown back\n\nItem: T2\nItem-done: T2")
+    p = run()
+    assert p.returncode == 1 and "shrink owed on function A.cpp::Big" in p.stdout, p.stdout
