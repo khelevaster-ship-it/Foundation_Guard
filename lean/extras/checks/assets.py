@@ -78,6 +78,9 @@ def _cc(t):
     return "CC-BY" + "".join("-" + x for x in ("NC", "ND", "SA") if x in parts)
 
 
+FREE_STORE = ("FREE-STORE", "STORE-FREE", "FREE-FROM-STORE", "FAB", "FAB-STANDARD", "FAB-STANDARD-LICENSE", "FAB-STANDARD-LICENCE",
+              "QUIXEL", "MEGASCANS", "MEGAPLANTS", "UNREAL-EULA", "UE-EULA", "UNREAL-ENGINE-EULA")
+FREE_STORE_PARTS = ("FREE-STORE", "STORE-FREE", "FAB-STANDARD", "QUIXEL", "MEGASCANS", "MEGAPLANTS", "ENGINE-EULA", "UE-EULA")
 BOUGHT_WORDS = ("BOUGHT", "PURCHASED", "STORE", "PAID", "ROYALTY-FREE", "COMMERCIAL", "STORE-LICENCE", "STORE-LICENSE")
 LICENCE_RULES = [  # (test on the normalised cell, code), in order; Creative Commons is handled before these
     (lambda t: t.startswith("OFL") or "OPEN-FONT" in t, "OFL"),
@@ -85,11 +88,13 @@ LICENCE_RULES = [  # (test on the normalised cell, code), in order; Creative Com
     (lambda t: t.startswith("APACHE"), "APACHE"),
     (lambda t: t in ("OWN", "OURS", "ORIGINAL", "MADE-BY-US", "IN-HOUSE", "SELF-MADE"), "OWN"),
     (lambda t: t.startswith("AI") or t in ("GENERATED", "AI-GENERATED"), "AI"),
+    (lambda t: (t in FREE_STORE or any(w in t for w in FREE_STORE_PARTS)) and not BREAK("assets_free_store"), "FREE-STORE"),
     (lambda t: t in BOUGHT_WORDS or "MARKETPLACE" in t or "ASSET-STORE" in t, "BOUGHT")]
 
 
 def licence(text):
-    """(code, words) for a licence cell: CC0, CC-BY[-SA|-NC|-ND...], OFL, MIT, APACHE, OWN, AI, BOUGHT; None if unknown."""
+    """(code, words) for a licence cell: CC0, CC-BY[-SA|-NC|-ND...], OFL, MIT, APACHE, OWN, AI, FREE-STORE, BOUGHT; None if
+    unknown. FREE-STORE: free from a store under the store's own licence (needs the store page's link), not bought."""
     t = re.sub(r"[\s_]+", "-", (text or "").strip().upper()).replace("CREATIVE-COMMONS", "CC").replace("ATTRIBUTION", "BY")
     t = re.sub(r"-+", "-", t).strip("-")
     if t.lower() in MISSING: return None
@@ -162,6 +167,8 @@ def _row_problems(r, lic, a):
         out.append(("nc_nd_commercial", f"row '{g}': {r['licence']} forbids {what} it, and this project is marked commercial"))
     if lic == "BOUGHT" and _miss(r["link"]):
         out.append(("bought_no_link", f"row '{g}': a bought asset needs a link to its store page or licence"))
+    if lic == "FREE-STORE" and _miss(r["link"]):
+        out.append(("store_no_link", f"row '{g}': a free store asset needs a link to its store page"))
     return out
 
 def _covering_rows(files, pats, probs):
@@ -223,7 +230,7 @@ def check(cfg):
 
 
 CREDIT_GROUPS = ("Made with AI tools", "Used under Creative Commons Attribution", "Fonts and open licences",
-                 "Public domain (CC0)", "Bought")
+                 "Public domain (CC0)", "Bought", "Free from asset stores")
 
 
 def _ai_line(r, title, who):
@@ -248,6 +255,8 @@ def _credit_line(r, lic):
         return CREDIT_GROUPS[1], f"- \"{title}\" by {who}, {r['licence']}{link}" + (" (changed)" if "chang" in r["notes"].lower() else "")
     if lic in ("OFL", "MIT", "APACHE"):
         return CREDIT_GROUPS[2], f"- {title}{by}, {r['licence']}{link}"
+    if lic == "FREE-STORE":
+        return CREDIT_GROUPS[5], f"- {title}{by}, {r['licence']}{link}"
     return (CREDIT_GROUPS[3] if lic == "CC0" else CREDIT_GROUPS[4]), f"- {title}{by}{link}"
 
 
@@ -279,7 +288,7 @@ def starter(cfg):
     groups = sorted({("/".join(p.split("/")[:2]) + "/**") if p.count("/") >= 2 else (p.split("/")[0] + "/**" if "/" in p else p) for p in files})
     out = ["# Where the project's pictures, sounds, music, models and fonts came from", "",
            "One row per file or folder. Licence: CC0, CC-BY-4.0, CC-BY-SA-4.0, OFL-1.1, MIT, own (we made it), AI-made (name the",
-           "tool in Made by), bought (link to the store page), or unknown. FoundationGuard checks this table on every upload.", "",
+           "tool in Made by), bought (link to the store page), free-store (free from a store", "under its licence; link the page), or unknown. FoundationGuard checks this table on every upload.", "",
            "| Files | Source | Made by | Licence | Link | Notes |", "|---|---|---|---|---|---|"]
     out += [f"| {g} | | | unknown | | to fill in |" for g in groups]
     open(os.path.join(root, a["file"]), "w").write("\n".join(out) + "\n")

@@ -342,6 +342,11 @@ ROWS = [
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),
     ("L042", "One status line at session start", PLAN + ": one line at session start", "test_status_is_one_line",
      "fg/setup.py", "    print(line)\n    return 0", '    print(line)\n    print("and more")\n    return 0'),
+    ("L110", "A free store asset (a store's own free licence) is its own known licence, not bought: it needs the store "
+             "page's link and has its own credits group", FIRSTRUN, "test_a_free_store_asset_is_its_own_licence",
+     "extras/checks/assets.py",
+     '    (lambda t: (t in FREE_STORE or any(w in t for w in FREE_STORE_PARTS)) and not BREAK("assets_free_store"), "FREE-STORE"),',
+     '    (lambda t: False, "FREE-STORE"),'),
 ]
 
 HEADER = ("# The lean core's approved list\n\nEach row is a behaviour of the lean core, the test that guards it, and the "
