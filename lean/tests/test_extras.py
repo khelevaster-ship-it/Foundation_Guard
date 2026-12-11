@@ -196,6 +196,20 @@ def test_a_close_paid_by_a_later_commit_before_the_upload_passes(tmp_path):
     assert check().returncode == 0, check().stdout
 
 
+def test_a_proof_counts_only_a_check_that_ran_and_failed(tmp_path):
+    """An outside review (10 Dec) reproduced it on the full kit: with the break on, the test module failed to import
+    before its assertion ran, and the break was counted as caught. A row bites only when the named test's own
+    assertion fails; an import, collection or setup error doesn't."""
+    sys.path.insert(0, os.path.join(LEAN, "tools"))
+    import core_rows as CR
+    def run(name, body):
+        d = tmp_path / name; (d / "tests").mkdir(parents=True); (d / "tests" / ("test_%s.py" % name)).write_text(body)
+        return CR.caught(CR.run_test(str(d), "test_" + name)[2], "test_" + name)
+    assert run("a", "def test_a():\n    assert 1 == 2\n")                                   # its own check failed
+    assert not run("b", "import no_such_module\n\ndef test_b():\n    assert 1 == 2\n")   # never collected
+    assert not run("c", "def test_c():\n    open('/no/such/file')\n")                    # crashed before any check
+
+
 def test_tests_and_planned_splits_are_not_counted_as_tiny_files(tmp_path):
     """The live trial: a push of eight honest small files stopped on the tiny-file limit, though the kit itself asked for
     most of them (new tests, a shared test header the copy check asked for, a shrink's split into its map's place)."""

@@ -5,6 +5,7 @@
 | F003 | Push never touches a protected branch | "main only through a PR" | test_push_refuses_protected_branch | patch:tests/break_protected.patch |
 | F004 | An approved check that didn't run fails the gate | "Nothing approved can quietly break" | test_approved_check_must_have_run | env:FG_BREAK=approved_missing |
 | F005 | Break-to-prove finds stale checks | "Each check proven by breaking" | test_prove_finds_a_stale_check | env:FG_BREAK=prove_stale |
+| F609 | A break proves a check only when the check ran and failed; a check that stops with an error (a collection, import or usage error, no test found, a crash) is ERRORED, never PROVEN, and approve refuses it | Outside review (10 Dec 2026): a test module that failed to import with the break on was reported PROVEN | test_prove_an_error_is_not_a_caught_break | env:FG_BREAK=prove_errored |
 | F006 | A class over its size or file limit fails | "Stop ballooning classes" (owner, 8 Nov) | test_structure_blocks_smeared_class | env:FG_BREAK=structure_class |
 | F007 | Recorded oversized files may only shrink | "Freeze today's sizes" (owner, 8 Nov) | test_structure_baseline_stops_growth | env:FG_BREAK=structure_ratchet |
 | F008 | Systems may not reach past a boundary | "Talk through agreed doorways" (ARCHITECTURE rule) | test_structure_boundary | env:FG_BREAK=structure_boundary |

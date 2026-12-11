@@ -1,0 +1,11 @@
+--- a/tools/core_rows.py
++++ b/tools/core_rows.py
+@@ -398,7 +398,7 @@
+         cases = [c for c in ET.parse(p.xml).iter("testcase") if c.get("name") == test]
+     except (OSError, ET.ParseError):
+         return False
+-    return p.returncode == 1 and any(f.get("message", "").startswith(("assert", "AssertionError"))
++    return p.returncode != 0 or any(f.get("message", "").startswith(("assert", "AssertionError"))
+                                      for c in cases for f in c.iter("failure"))
+ 
+ 

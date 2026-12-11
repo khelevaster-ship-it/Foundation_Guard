@@ -97,8 +97,9 @@ def test_setup_installs_the_copy_that_runs_and_the_hooks(proj, env):
     cmds = [h["command"] for g in s["hooks"]["PreToolUse"] for h in g["hooks"]]
     assert any("refuse.py" in c and ".foundationguard/kit" in c for c in cmds)
     assert any("--status" in h["command"] for g in s["hooks"]["SessionStart"] for h in g["hooks"])
-    hook = open(os.path.join(proj, ".git", "hooks", "pre-push")).read()
-    assert "prepush.py" in hook
+    hp = os.path.join(proj, ".git", "hooks", "pre-push")
+    assert os.path.exists(hp), "setup installed no pre-push hook"
+    assert "prepush.py" in open(hp).read()
 
 
 def test_setup_keeps_other_hooks_and_replaces_the_old_kits(proj, env):
@@ -401,7 +402,7 @@ def test_the_old_test_switch_is_dropped(proj, env):
 
 def test_setup_turns_the_strict_reader_on(proj, env):
     sh(proj, sys.executable, os.path.join(FG, "setup.py"), "--strict", env=env)
-    assert json.load(open(os.path.join(proj, "foundationguard.json")))["strict"] is True
+    assert json.load(open(os.path.join(proj, "foundationguard.json"))).get("strict") is True
     p = sh(proj, sys.executable, os.path.join(env["HOME"], ".foundationguard", "kit", "fg", "setup.py"), "--status", env=env)
     assert "(strict)" in p.stdout
     assert os.path.exists(os.path.join(env["HOME"], ".foundationguard", "kit", "extras", "strict", "reader.py"))

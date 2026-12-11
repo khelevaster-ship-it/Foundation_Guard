@@ -71,6 +71,18 @@ def test_prove_finds_a_stale_check(tmp_path):
     p = sh(f"{PY} {FG}/prove.py --all", r)
     assert "A001: PROVEN" in p.stdout and "A002: STALE" in p.stdout, p.stdout
 
+def test_prove_an_error_is_not_a_caught_break(tmp_path):
+    # an outside review (10 Dec) reproduced it: with the break on, the test module failed to import before its assertion
+    # ran, and the kit said PROVEN. Only a check that ran and failed (exit 1) proves the break; an error is ERRORED
+    rows = "| ID | Behaviour | Words | Check | Break |\n|---|---|---|---|---|\n| A001 | good | y | good | env:FEAT=0 |\n| A002 | crash | y | crash | env:FEAT=0 |\n"
+    r = repo(tmp_path, approved=rows)
+    cfg = json.loads((r / "foundationguard.json").read_text())
+    cfg["check_command"] = f"{PY} -c \"import os,sys; sys.exit(0 if os.environ.get('FEAT','1')=='1' else 2 if '{{check}}'=='crash' else 1)\""
+    (r / "foundationguard.json").write_text(json.dumps(cfg))
+    p = sh(f"{PY} {FG}/prove.py --all", r)
+    assert "A001: PROVEN" in p.stdout and "A002: ERRORED" in p.stdout and p.returncode == 1, \
+        "PROOF: a check that errored with the feature broken was counted as proven: " + p.stdout
+
 def test_approved_ids_can_be_words(tmp_path):
     # found by the fresh-case test (9 Nov): rows with IDs like SAVE_LOAD were skipped without a word ("0 of 0 proven")
     rows = "| ID | Behaviour | Words | Check | Break |\n|---|---|---|---|---|\n| SAVE_LOAD | good | y | good | env:FEAT=0 |\n"
