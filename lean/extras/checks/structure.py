@@ -917,6 +917,7 @@ def rename_book(cfg, s, pairs, reason, dry=False):
     fl, cl, fn = measure(cfg, s)
     base = load_baseline(cfg, s); moved = []
     for old, new in pairs:
+        before = len(moved)
         live = [k for k in list(fl) + list(cl) + list(fn) if word_rename(k, old, new) != k]
         if live and not BREAK_S("rename_live"):
             return f"STRUCTURE: nothing renamed: {old} is still measured in {', '.join(sorted(live)[:5])}", False
@@ -928,6 +929,15 @@ def rename_book(cfg, s, pairs, reason, dry=False):
                     return f"STRUCTURE: nothing renamed: {nk} is already recorded", False
                 tab[nk] = tab.pop(k); moved.append(f"{t}: {k} -> {nk}")
             base[t] = tab
+        if len(moved) == before and not BREAK_S("rename_words"):
+            code = lambda q: [c for _, c in D.code_lines(_read_lines(cfg, q) or [], os.path.splitext(q)[1].lower(), strip_code)]
+            seen = lambda w, rd=code: [q for q in files(cfg, s) if any(word_rename(x, w, "\0") != x for x in rd(q))]
+            was = git("log", "-1", "--format=%h", "-S", old, cwd=cfg["_root"]).stdout.strip()
+            if seen(old) or not seen(new, lambda q: _read_lines(cfg, q) or []) or not was:
+                return (f"STRUCTURE: nothing renamed: no recorded key names {old}, and as a word only {old} must have been "
+                        f"in the code's history, be gone from it now, and {new} be in it ({old} now in "
+                        f"{', '.join(seen(old)[:3]) or 'nothing'}; in the history: {'yes' if was else 'no'})"), False
+            moved.append(f"words: {old} -> {new} (no recorded key; the code's lines that only take it are no change)")
         base.setdefault("renames", []).append([old, new])
     if not moved:
         return "STRUCTURE: no recorded key names " + ", ".join(o for o, _ in pairs) + "; nothing renamed", False

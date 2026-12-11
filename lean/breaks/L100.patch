@@ -1,8 +1,8 @@
 --- a/extras/checks/structure.py
 +++ b/extras/checks/structure.py
-@@ -918,7 +918,7 @@
-     base = load_baseline(cfg, s); moved = []
+@@ -919,7 +919,7 @@
      for old, new in pairs:
+         before = len(moved)
          live = [k for k in list(fl) + list(cl) + list(fn) if word_rename(k, old, new) != k]
 -        if live and not BREAK_S("rename_live"):
 +        if False:

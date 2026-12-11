@@ -1,6 +1,6 @@
 --- a/extras/checks/structure.py
 +++ b/extras/checks/structure.py
-@@ -931,7 +931,7 @@
+@@ -941,7 +941,7 @@
          base.setdefault("renames", []).append([old, new])
      if not moved:
          return "STRUCTURE: no recorded key names " + ", ".join(o for o, _ in pairs) + "; nothing renamed", False

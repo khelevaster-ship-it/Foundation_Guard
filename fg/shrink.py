@@ -358,8 +358,9 @@ def _touches(ctx, sha, parent, changed, base, pairs=(), words=()):
         if not b["present"] and a["present"] and _value(base, label) is not None and not BRK("shrink_rename_ahead"):
             continue                                       # renamed in the books before the code: it lands, it isn't new
         if new != label or words:                          # the renamed words alone are no change to the piece
-            w = words or pairs
-            b = dict(b, code=[renamed("x " + l, w)[2:] for l in b["code"]], all=[renamed("x " + l, w)[2:] for l in b["all"]])
+            w, nm = words or pairs, lambda v: dict(v, code=[renamed("x " + l, w)[2:] for l in v["code"]],
+                                                     all=[renamed("x " + l, w)[2:] for l in v["all"]])
+            b, a = nm(b), (nm(a) if words else a)
         cb, ca = collections.Counter(b["code"]), collections.Counter(a["code"])
         if cb == ca:
             continue
@@ -415,6 +416,7 @@ def event(ctx, sha, parent, msg, changed):
             ev["restore"] = {lb: recorded(pre, lb) for lb in pieces(pre) if lb.split(" ", 1)[0] in SIZED}
     if parent:
         words = [] if BRK("shrink_rename_ahead") else [tuple(x) for x in before["renames"]] + list(ev["renamed"])
+        words += [] if BRK("shrink_rename_words") or BRK("shrink_rename_ahead") else ctx.words  # booked later: a rename here too
         ev["touch"] = _touches(ctx, sha, parent, changed, before, ev["renamed"], words)
     ev["followed"] = dict(ctx.followed)
     return ev
@@ -619,6 +621,7 @@ class Ctx:
                 if back != k:
                     self.class_files.setdefault(back, self.class_files[k])
         self.maps = load_maps(self.root, self.sh)
+        self.words = [tuple(x) for x in self.repo.baseline("HEAD")["renames"]]
 
 
 def _state(ctx):
@@ -639,7 +642,7 @@ def _kit(ctx):
     h = hashlib.sha1(ST._kit_print(ctx.s, ctx.cfg).encode())
     with open(__file__, "rb") as f:
         h.update(f.read())
-    h.update(json.dumps(ctx.class_files, sort_keys=True).encode())
+    h.update(json.dumps([ctx.class_files, ctx.words], sort_keys=True).encode())
     return h.hexdigest()
 
 

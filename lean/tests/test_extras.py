@@ -349,3 +349,35 @@ def test_a_rename_booked_before_its_code_lands_is_no_new_piece(tmp_path):
     g("commit", "-q", "--allow-empty", "-m", "done\n\nItem-done: RN")
     p = run()
     assert p.returncode == 0, p.stdout
+
+
+def test_a_word_booked_after_its_code_is_no_change(tmp_path):
+    """The owner's RN item (10 Dec): the code also renamed words no recorded key names (GetHand to GetReticle), so seven
+    listed pieces owed a shrink for a rename. --rename books such a word (refused unless the old word was in the code's
+    history, is gone from it, and the new one is in it); lines that only took it are no change, even before the booking."""
+    import subprocess
+    st = os.path.join(LEAN, "extras", "checks", "structure.py")
+    user = "int k = GetOld();\n" + "".join("int u%d = %d;\n" % (i, i) for i in range(99))
+    d = tmp_path / "p"
+    g = lambda *a: subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+    run = lambda *a: subprocess.run([sys.executable, st, *a], cwd=d, capture_output=True, text=True)
+    d.mkdir(); g("init", "-q", "-b", "work"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    cfg = {"gate_command": "true", "structure": {"include": ["**/*.cpp"], "max_file_lines": 50, "max_class_lines": 10**6,
+           "max_function_lines": 10**6, "min_duplicate_lines": 10**6, "base_ref": "none"}}
+    (d / "foundationguard.json").write_text(json.dumps(cfg)); (d / "C.cpp").write_text(user)
+    (d / "docs" / "maps").mkdir(parents=True)
+    (d / "docs" / "maps" / "C.md").write_text("Piece: file C.cpp\nOwed-by: CUT\nGoes-to: src/new/**\n")
+    g("add", "-A"); g("commit", "-qm", "files")
+    assert run("--baseline", "listed").returncode == 0
+    g("add", "-A"); g("commit", "-qm", "listed")
+    cfg["structure"]["shrink"] = {"on": True, "since": g("rev-parse", "HEAD").stdout.decode().strip()}
+    (d / "foundationguard.json").write_text(json.dumps(cfg)); g("add", "-A"); g("commit", "-qm", "on")
+    (d / "C.cpp").write_text(user.replace("GetOld", "GetNew")); g("add", "-A"); g("commit", "-qm", "the code\n\nItem: RN")
+    p = run("--rename", "GetOdl=GetNew", "a typo")
+    assert p.returncode == 1 and "as a word only" in p.stdout, p.stdout
+    p = run("--rename", "GetOld=GetNew", "the rename item")
+    assert p.returncode == 0 and "words: GetOld -> GetNew" in p.stdout, p.stdout
+    g("add", "-A"); g("commit", "-qm", "the word booked\n\nItem: RN")
+    g("commit", "-q", "--allow-empty", "-m", "done\n\nItem-done: RN")
+    p = run()
+    assert p.returncode == 0, p.stdout

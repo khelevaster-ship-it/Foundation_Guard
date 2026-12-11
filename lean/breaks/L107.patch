@@ -8,4 +8,4 @@
 +        if not b["present"] and a["present"] and _value(base, label) is not None and False:
              continue                                       # renamed in the books before the code: it lands, it isn't new
          if new != label or words:                          # the renamed words alone are no change to the piece
-             w = words or pairs
+             w, nm = words or pairs, lambda v: dict(v, code=[renamed("x " + l, w)[2:] for l in v["code"]],
