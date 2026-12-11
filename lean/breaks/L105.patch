@@ -1,6 +1,6 @@
 --- a/extras/checks/shrink.py
 +++ b/extras/checks/shrink.py
-@@ -484,7 +484,7 @@
+@@ -486,7 +486,7 @@
      it = books.items[x]
      if label not in it["pieces"]:
          keep, look = dict(ctx.followed), () if BRK("shrink_moved_start") else paths_of(label, {})

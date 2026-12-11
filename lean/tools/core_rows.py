@@ -317,12 +317,21 @@ ROWS = [
     ("L106", "A rename booked in the size book before its code lands: lines that only take the booked new names are no "
              "change, so no listed piece owes a shrink for them", FIRSTRUN,
      "test_a_rename_booked_before_its_code_lands_is_no_new_piece", "extras/checks/shrink.py",
-     '        words = [] if BRK("shrink_rename_ahead") else [tuple(x) for x in before["renames"]] + list(ev["renamed"])',
+     '        words = [] if BRK("shrink_rename_ahead") else [tuple(x) for x in before["renames"]] + list(ev["renamed"])\n'
+     '        words += [] if BRK("shrink_rename_words") or BRK("shrink_rename_ahead") else ctx.words  # booked later: a rename here too',
      '        words = []'),
     ("L107", "A listed piece not found under its booked name before the commit that lands its renamed code is no new piece "
              "(its owed shrink doesn't start at 0)", FIRSTRUN,
      "test_a_rename_booked_before_its_code_lands_is_no_new_piece", "extras/checks/shrink.py",
      '_value(base, label) is not None and not BRK("shrink_rename_ahead"):', '_value(base, label) is not None and False:'),
+    ("L108", "structure.py --rename books a word no recorded key names only if the old word was in the code's history, is "
+             "gone from its code and the new word is in it", FIRSTRUN, "test_a_word_booked_after_its_code_is_no_change",
+     "extras/checks/structure.py", "            if seen(old) or not seen(new, lambda q: _read_lines(cfg, q) or []) or not was:",
+     "            if False:"),
+    ("L109", "Lines that only take a booked rename word are no change, also in commits before the word was booked",
+     FIRSTRUN, "test_a_word_booked_after_its_code_is_no_change", "extras/checks/shrink.py",
+     '        words += [] if BRK("shrink_rename_words") or BRK("shrink_rename_ahead") else ctx.words  # booked later: a rename here too',
+     '        words += []'),
     ("L096", "Setup gives the AI tool one exact permission for the upload command and the owner's listed ones (a last \" *\" "
              "at most, no joiner), so a safe upload isn't the owner's paste", FIRSTRUN,
      "test_setup_lets_the_ai_tool_run_only_the_upload_command", "fg/setup.py",

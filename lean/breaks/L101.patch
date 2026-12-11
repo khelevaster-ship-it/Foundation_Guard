@@ -1,6 +1,6 @@
 --- a/extras/checks/shrink.py
 +++ b/extras/checks/shrink.py
-@@ -379,7 +379,7 @@
+@@ -380,7 +380,7 @@
  
  def _rekey(ctx, books, pairs):
      """After a rename commit, every open item, pay-later line and settling close follows its piece's new name."""

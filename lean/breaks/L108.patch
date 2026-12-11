@@ -1,0 +1,11 @@
+--- a/extras/checks/structure.py
++++ b/extras/checks/structure.py
+@@ -933,7 +933,7 @@
+             code = lambda q: [c for _, c in D.code_lines(_read_lines(cfg, q) or [], os.path.splitext(q)[1].lower(), strip_code)]
+             seen = lambda w, rd=code: [q for q in files(cfg, s) if any(word_rename(x, w, "\0") != x for x in rd(q))]
+             was = git("log", "-1", "--format=%h", "-S", old, cwd=cfg["_root"]).stdout.strip()
+-            if seen(old) or not seen(new, lambda q: _read_lines(cfg, q) or []) or not was:
++            if False:
+                 return (f"STRUCTURE: nothing renamed: no recorded key names {old}, and as a word only {old} must have been "
+                         f"in the code's history, be gone from it now, and {new} be in it ({old} now in "
+                         f"{', '.join(seen(old)[:3]) or 'nothing'}; in the history: {'yes' if was else 'no'})"), False

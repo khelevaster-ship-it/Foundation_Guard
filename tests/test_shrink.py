@@ -384,3 +384,19 @@ def test_shrink_a_rename_booked_before_its_code_lands_is_no_new_piece(tmp_path):
     empty(r, "done\n\nItem-done: RN")
     p = check(r)
     assert p.returncode == 0, "PROOF: a rename booked before its code read as a new piece or a change: " + p.stdout
+
+
+def test_shrink_a_word_booked_after_its_code_is_no_change(tmp_path):
+    """The owner's RN item (10 Dec): the code also renamed words no recorded key names (GetHand to GetReticle), so seven
+    listed pieces owed a shrink for a rename. --rename books such a word (refused unless the old word is gone from the
+    code and the new one is in it), and the lines that only took it are no change, even in commits before the booking."""
+    user = "int k = GetOld();\n" + code("u", 99)
+    r = shrink_repo(tmp_path, {"C.cpp": user})
+    put(r, "C.cpp", user.replace("GetOld", "GetNew"), "the code\n\nItem: RN")
+    p = sh(f'{PY} {FG}/structure.py --rename GetOdl=GetNew "a typo"', r)
+    assert p.returncode == 1 and "as a word only" in p.stdout, "PROOF: a word-only pair naming nothing was booked: " + p.stdout
+    p = sh(f'{PY} {FG}/structure.py --rename GetOld=GetNew "the rename item"', r)
+    assert p.returncode == 0 and "words: GetOld -> GetNew" in p.stdout, p.stdout
+    _commit(r, "the word booked\n\nItem: RN"); empty(r, "done\n\nItem-done: RN")
+    p = check(r)
+    assert p.returncode == 0, "PROOF: a line that only took a booked word owed a shrink: " + p.stdout

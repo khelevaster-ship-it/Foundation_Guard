@@ -1,6 +1,6 @@
 --- a/extras/checks/shrink.py
 +++ b/extras/checks/shrink.py
-@@ -497,7 +497,7 @@
+@@ -499,7 +499,7 @@
      for label, st in sorted(it["pieces"].items()):
          why = paid(ctx, books, x, label, st, summary(view(ctx, sha, label)))
          if why and not BRK("shrink_close") and not BRK("shrink_paid_later"):
