@@ -101,7 +101,7 @@ def write_config(root):
     p = os.path.join(root, "foundationguard.json")
     if os.path.exists(p):
         return
-    cfg = {"gate_command": find_tests(root), "protected_branches": ["main", "master"]}
+    cfg = {"gate_command": find_tests(root), "protected_branches": ["main", "master"], "refuse_off": ["history", "github"]}
     with open(p, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
         f.write("\n")

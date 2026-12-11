@@ -420,6 +420,15 @@ def fake_gh(tmp_path, rules, protection_code=1):
     return str(b)
 
 
+def test_setup_gives_a_new_project_the_smaller_refuse_list(proj, env):
+    """The owner's card (11 Dec): a new project starts with the history and GitHub groups switched off; a project that
+    already has its settings keeps every group on."""
+    assert "refuse_off" not in json.load(open(os.path.join(proj, "foundationguard.json")))     # an existing project
+    os.remove(os.path.join(proj, "foundationguard.json"))
+    sh(proj, sys.executable, os.path.join(FG, "setup.py"), env=env)
+    assert json.load(open(os.path.join(proj, "foundationguard.json"))).get("refuse_off") == ["history", "github"]
+
+
 def test_setup_stops_when_githubs_lock_is_off(proj, env, tmp_path):
     sh(proj, "git", "remote", "set-url", "origin", "https://github.com/o/r.git", env=env)
     cfg = os.path.join(proj, "foundationguard.json")

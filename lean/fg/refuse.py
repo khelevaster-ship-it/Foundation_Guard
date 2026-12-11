@@ -18,7 +18,8 @@ Kit core (every project):
 The same steps are found inside if/while/until, functions, watch, find -exec, a shell alias, a here-document or text
 fed to a shell, and $( ) inside an open here-document. Project lines (foundationguard.json):
   - "block_while_running" + "job_patterns": no heavy job while a listed program runs (the owner's game);
-  - "extra_block": [{"pattern": "...", "why": "..."}], matched against commands that run, never against text.
+  - "extra_block": [{"pattern": "...", "why": "..."}], matched against commands that run, never against text;
+  - "refuse_off": ["history", "github"]: let forced uploads and history clean-up, or GitHub settings and publishing, by.
 
 Text is not a command: here-document bodies, and the arguments of programs that only read or print (grep, cat, echo,
 sed -n ...), are never matched. It catches the plain spellings helpers type. It is not a sandbox, and the upload check
@@ -55,8 +56,6 @@ class Refused(Exception):
 
 
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
-
-
 SUBST = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
 
 
@@ -336,9 +335,11 @@ def judge_git(w, d, cfg):
         return "a git alias can rename any step out of sight (git -c alias.x=... too); the owner sets aliases"
     flags = short_flags(args)
     if sub == "push":
-        if any(a in ("--force", "--force-with-lease", "--mirror", "--delete", "--prune", "--no-verify") or
+        if "--no-verify" in args:
+            return "an upload that skips the upload check is never allowed"
+        if any(a in ("--force", "--force-with-lease", "--mirror", "--delete", "--prune") or
                a.startswith(("--force-with-lease=", "--force-if-includes")) for a in args) or flags & {"f", "d"}:
-            return "forced, mirror, deleting or unchecked uploads are never allowed (they can overwrite work others rely on)"
+            return "forced, mirror or deleting uploads are never allowed (they can overwrite work others rely on)"
         if any(re.match(r"^\+|^:", a) for a in args[1:]):
             return "a forced (+ref) or deleting (:ref) upload is never allowed"
         return None
@@ -605,10 +606,9 @@ def judge_project(w, cfg):
     return None
 
 
+OPTIONAL = {"history": r"^forced|^a forced|way back|deleting a ref", "github": r"protection, rulesets|settings on GitHub|^publishing"}
 SHELL_TOOLS = {"bash", "powershell", "monitor", "shell"}
 EDIT_TOOLS = {"edit", "write", "multiedit", "notebookedit"}
-
-
 STRICT = os.path.join(KIT, "extras", "strict")
 FROM_HISTORY = re.compile(r"\bgit\b[^|;&\n]*\b(?:show|cat-file)\b[^|;&\n>]*?(?:>>?\s*|\|\s*tee(?:\s+-a)?\s+)[\"']?([^\s\"';|&]+)")
 
@@ -765,6 +765,7 @@ def judge_line(text, cfg, cwd):
         d = os.path.dirname(p)
         if in_project(d, cfg) and dirty(d, [p]):
             return "writing a file over with its saved version " + LOSE[3:]
+    keep = lambda r: None if r and any(re.search(OPTIONAL.get(g, "^$"), r) for g in cfg.get("refuse_off") or ()) else r
     for w, part in commands(text):
         n = name(w[0])
         why = owner_step(w, cwd)
@@ -772,7 +773,7 @@ def judge_line(text, cfg, cwd):
             why = judge_git(w, target_dir(w, cwd), cfg)
         elif not why and n in ("gh", "gh.exe"):
             why = judge_gh(w)
-        why = why or judge_other(w) or judge_delete(w, cfg, cwd) or judge_project(w, cfg)
+        why = keep(why) or keep(judge_other(w)) or judge_delete(w, cfg, cwd) or judge_project(w, cfg)
         if not why:
             whole = n in ("rm", "del", "erase", "rmdir", "rd", "mv", "move", "remove-item", "ri", "move-item")
             for p in written_paths(w, part):
