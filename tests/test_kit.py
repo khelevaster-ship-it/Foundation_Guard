@@ -859,6 +859,20 @@ def test_assets_licence_problems(tmp_path):
     (r / "foundationguard.json").write_text(json.dumps(dict(json.loads((r / "foundationguard.json").read_text()), assets={"commercial": False})))
     assert "nc_nd_commercial" not in sh(f"{PY} {FG}/assets.py", r).stdout
 
+def test_assets_free_store_licence(tmp_path):
+    # free store assets (a store's own free licence, e.g. the Fab Standard License or Megascans under the engine's EULA)
+    # are their own licence, not "bought": known, need the store page's link, and get their own credits group
+    r = repo(tmp_path)
+    rows = ("| a/** | Pine | Fab | Fab Standard License | https://store/pine | |\n| b/** | Rock | Quixel | Quixel Megascans | - | |\n"
+            "| c/** | Bush | Shop | free-store (Royalty Free) | https://shop/bush | |\n")
+    _write(r, {"a/x.png": "x", "b/x.png": "x", "c/x.png": "x", "ASSETS.md": LEDGER_HEAD + rows}); _commit(r)
+    p = sh(f"{PY} {FG}/assets.py", r)
+    assert p.returncode == 1 and p.stdout.count("FAIL") == 1 and "FAIL store_no_link b/**:" in p.stdout, \
+        "PROOF: a free store licence read as unknown, or passed with no store link: " + p.stdout
+    sh(f"{PY} {FG}/assets.py --credits", r)
+    c = (r / "CREDITS.md").read_text()
+    assert "Free from asset stores" in c and "Pine by Fab, Fab Standard License, https://store/pine" in c, c
+
 def test_assets_credits_written(tmp_path):
     # CREDITS.md lists every CC BY author and link and every AI tool; own work is left out
     r = repo(tmp_path)

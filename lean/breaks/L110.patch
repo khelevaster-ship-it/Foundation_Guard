@@ -1,0 +1,11 @@
+--- a/extras/checks/assets.py
++++ b/extras/checks/assets.py
+@@ -88,7 +88,7 @@
+     (lambda t: t.startswith("APACHE"), "APACHE"),
+     (lambda t: t in ("OWN", "OURS", "ORIGINAL", "MADE-BY-US", "IN-HOUSE", "SELF-MADE"), "OWN"),
+     (lambda t: t.startswith("AI") or t in ("GENERATED", "AI-GENERATED"), "AI"),
+-    (lambda t: (t in FREE_STORE or any(w in t for w in FREE_STORE_PARTS)) and not BREAK("assets_free_store"), "FREE-STORE"),
++    (lambda t: False, "FREE-STORE"),
+     (lambda t: t in BOUGHT_WORDS or "MARKETPLACE" in t or "ASSET-STORE" in t, "BOUGHT")]
+ 
+ 

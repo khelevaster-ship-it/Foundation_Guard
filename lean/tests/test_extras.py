@@ -349,3 +349,27 @@ def test_a_rename_booked_before_its_code_lands_is_no_new_piece(tmp_path):
     g("commit", "-q", "--allow-empty", "-m", "done\n\nItem-done: RN")
     p = run()
     assert p.returncode == 0, p.stdout
+
+
+def test_a_free_store_asset_is_its_own_licence(tmp_path):
+    """The owner approved free store assets (11 Dec): the Fab Standard License, Megascans and Megaplants under the
+    engine's EULA, or a free 'royalty free' download. The ledger knew only "bought"; a free store asset is its own
+    licence, needs the store page's link, and has its own credits group."""
+    import subprocess
+    a = os.path.join(LEAN, "extras", "checks", "assets.py")
+    d = tmp_path / "p"
+    g = lambda *x: subprocess.run(["git", *x], cwd=d, check=True, capture_output=True)
+    d.mkdir(); g("init", "-q", "-b", "work"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    for x in "abc":
+        (d / x).mkdir(); (d / x / "x.png").write_text("x")
+    (d / "foundationguard.json").write_text(json.dumps({"gate_command": "true"}))
+    (d / "ASSETS.md").write_text("| Files | Source | Made by | Licence | Link | Notes |\n|---|---|---|---|---|---|\n"
+                                 "| a/** | Pine | Fab | Fab Standard License | https://store/pine | |\n"
+                                 "| b/** | Rock | Quixel | Quixel Megascans | - | |\n"
+                                 "| c/** | Bush | Shop | free-store (Royalty Free) | https://shop/bush | |\n")
+    g("add", "-A"); g("commit", "-qm", "x")
+    p = subprocess.run([sys.executable, a], cwd=d, capture_output=True, text=True)
+    assert p.returncode == 1 and p.stdout.count("FAIL") == 1 and "FAIL store_no_link b/**:" in p.stdout, p.stdout
+    subprocess.run([sys.executable, a, "--credits"], cwd=d, capture_output=True, text=True)
+    c = (d / "CREDITS.md").read_text()
+    assert "Free from asset stores" in c and "Pine by Fab, Fab Standard License, https://store/pine" in c, c

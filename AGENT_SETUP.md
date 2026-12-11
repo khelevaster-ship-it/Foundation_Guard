@@ -172,7 +172,8 @@ AI tool), Licence, Link, Notes (private, not shown in the credits). With no inte
 "check page" in Notes. A game that will never be sold can say so in foundationguard.json: "assets": {"commercial": false}
 (ask: "Might you ever sell this game or put it on a store?"; anything but a clear no keeps it commercial).
 Licence words to use: CC0, CC-BY-4.0 (any CC version as written on the page), OFL-1.1 (fonts), MIT, own, AI-made (put the
-tool's name in Made by or Notes), bought (link to the store page), unknown. Split a folder into more rows if its files came
+tool's name in Made by or Notes), bought (link to the store page), free-store (free from a store under its own licence,
+such as a free store's standard licence; link the store page), unknown. Split a folder into more rows if its files came
 from different places. When you add a new picture, sound or model yourself, add its row in the same save.
 If a licence says NC (no selling) or ND (no changes) and the owner may ever sell the game, tell them in one sentence and
 suggest a replacement. Run `python fg/assets.py --credits` to write CREDITS.md for the game's credits screen.
