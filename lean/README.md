@@ -87,7 +87,12 @@ locks, shown in the note, or belong to parts of the full kit that lean drops. Th
 `foundationguard.json` at the project's top folder. Only `gate_command` is needed. The rest is in `fg/config.py`:
 `test_log`, `gate_pass_regex`, `work_branch`, `protected_branches`, `approved_file`, `check_command`,
 `commit_message_block`, `extras`, `owner_only`, and the refuse list's project lines (`block_while_running`,
-`job_patterns`, `extra_block`, `also_guard`).
+`job_patterns`, `extra_block`, `also_guard`, `refuse_off`).
+
+The refuse list has two groups a project may switch off with `refuse_off`: `history` (forced, mirror or deleting
+uploads and git's history clean-up) and `github` (changing GitHub's settings, and publishing). A new project starts
+with both off; a project with settings already keeps both on. Losing uncommitted work, uploads that skip the upload
+check, the kit's own files and the logins are always refused.
 
 ## On GitHub
 

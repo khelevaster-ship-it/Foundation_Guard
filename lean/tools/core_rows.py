@@ -41,7 +41,7 @@ ROWS = [
      "    if not in_project(d, cfg):\n        return None", "    if False:\n        return None"),
     ("L005", "Forced, mirror, deleting and no-verify uploads are refused", '"Every spelling" (pass lines, 8 Nov), as F001',
      "test_forced_and_unchecked_uploads", "fg/refuse.py",
-     '"--prune", "--no-verify") or', '"--prune") or'),
+     '        if "--no-verify" in args:', '        if False:'),
     ("L006", "Re-pointing git's checks (core.hooksPath) is refused",
      "Outside critique: admin rights on GitHub (owner, 9 Nov), as F053",
      "test_forced_and_unchecked_uploads", "fg/refuse.py",
@@ -342,6 +342,15 @@ ROWS = [
      "test_setup_lets_the_ai_tool_run_only_the_upload_command", "fg/setup.py",
      '    return ["Bash(%s)" % c for c in [hook_cmd("gate.py")] + [c for c in own if ok(c)]]',
      '    return ["Bash(%s)" % c for c in [hook_cmd("gate.py")] + own]'),
+    ("L112", "A project can switch off the refuse list's history and GitHub groups (refuse_off); losing uncommitted work, "
+             "unchecked uploads, the kit's own files and the logins stay refused, also when joined on one line",
+             "The owner's card, 11 Dec 2026: switchable groups with a smaller default",
+     "test_a_project_can_switch_off_the_history_and_github_groups", "fg/refuse.py",
+     "        why = keep(why) or keep(judge_other(w)) or", "        why = why or keep(judge_other(w)) or"),
+    ("L113", "Setup gives a new project the smaller refuse list (history and GitHub groups off); an existing project keeps "
+             "every group on", "The owner's card, 11 Dec 2026: switchable groups with a smaller default",
+     "test_setup_gives_a_new_project_the_smaller_refuse_list", "fg/setup.py",
+     ', "refuse_off": ["history", "github"]}', '}'),
     ("L067", "Setup stops when GitHub's lock on main is off (a pull request, no forced uploads, no deleting); a branch "
              "that isn't on GitHub is skipped", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),

@@ -97,6 +97,26 @@ def test_scratch_copies_are_not_the_project(proj, tmp_path):
 
 # ---------- uploads, git's checks, GitHub ----------
 
+def test_a_project_can_switch_off_the_history_and_github_groups(proj):
+    """The owner's yes (11 Dec): the refuse list is switchable by group, with a smaller default for new projects. With
+    "refuse_off": ["history", "github"], forced uploads, history clean-up, GitHub settings and publishing go by; losing
+    uncommitted work, uploads that skip the check, the kit's own files and the logins stay refused, also on a line that
+    joins a switched-off step to a kept one."""
+    cfg = json.load(open(os.path.join(proj, "foundationguard.json")))
+    on = ("git push --force", "git reflog expire --all", "gh api -X PUT repos/o/r/branches/main/protection", "npm publish")
+    assert all(refused(proj, c) for c in on)                      # every group is on unless the project says otherwise
+    cfg["refuse_off"] = ["history", "github"]
+    with open(os.path.join(proj, "foundationguard.json"), "w") as f:
+        json.dump(cfg, f)
+    for c in on:
+        assert not refused(proj, c), c
+    with open(os.path.join(proj, "a.txt"), "w") as f:
+        f.write("changed\n")
+    for c in ("git push --no-verify", "git reset --hard", "git push --force && git reset --hard", "git credential fill",
+              "git config core.hooksPath x"):
+        assert refused(proj, c), c
+
+
 def test_forced_and_unchecked_uploads(proj):
     for c in ("git push --force", "git push -f origin work", "git push origin +work", "git push origin :work",
               "git push --mirror", "git push --delete origin work", "git push --force-with-lease",

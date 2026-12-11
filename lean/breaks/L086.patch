@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -456,7 +456,7 @@
+@@ -457,7 +457,7 @@
      return [norm(KIT), norm(os.path.join(home, ".foundationguard")), norm(os.path.join(home, ".claude/settings.json")),
              norm(os.path.join(root, ".claude/settings.json")), norm(os.path.join(root, ".claude/settings.local.json")),
              norm(os.path.join(root, ".git/hooks")), norm(os.path.join(root, ".git/foundationguard")),

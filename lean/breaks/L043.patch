@@ -7,5 +7,5 @@
 -        if in_project(d, cfg) and dirty(d, [p]):
 +        if False:
              return "writing a file over with its saved version " + LOSE[3:]
+     keep = lambda r: None if r and any(re.search(OPTIONAL.get(g, "^$"), r) for g in cfg.get("refuse_off") or ()) else r
      for w, part in commands(text):
-         n = name(w[0])
