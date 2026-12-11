@@ -332,6 +332,11 @@ ROWS = [
      FIRSTRUN, "test_a_word_booked_after_its_code_is_no_change", "extras/checks/shrink.py",
      '        words += [] if BRK("shrink_rename_words") or BRK("shrink_rename_ahead") else ctx.words  # booked later: a rename here too',
      '        words += []'),
+    ("L111", "A row bites only when the named test ran and its own assertion failed; an import, collection or setup "
+             "error with the break on is not a caught break", "Outside review, 10 Dec 2026",
+     "test_a_proof_counts_only_a_check_that_ran_and_failed", "tools/core_rows.py",
+     "    return p.returncode " + '== 1 and any(f.get("message", "").startswith(("assert", "AssertionError"))',
+     "    return p.returncode " + '!= 0 or any(f.get("message", "").startswith(("assert", "AssertionError"))'),
     ("L096", "Setup gives the AI tool one exact permission for the upload command and the owner's listed ones (a last \" *\" "
              "at most, no joiner), so a safe upload isn't the owner's paste", FIRSTRUN,
      "test_setup_lets_the_ai_tool_run_only_the_upload_command", "fg/setup.py",
@@ -342,11 +347,6 @@ ROWS = [
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),
     ("L042", "One status line at session start", PLAN + ": one line at session start", "test_status_is_one_line",
      "fg/setup.py", "    print(line)\n    return 0", '    print(line)\n    print("and more")\n    return 0'),
-    ("L111", "A row bites only when the named test ran and its own assertion failed; an import, collection or setup "
-             "error with the break on is not a caught break", "Outside review, 10 Dec 2026",
-     "test_a_proof_counts_only_a_check_that_ran_and_failed", "tools/core_rows.py",
-     "    return p.returncode " + '== 1 and any(f.get("message", "").startswith(("assert", "AssertionError"))',
-     "    return p.returncode " + '!= 0 or any(f.get("message", "").startswith(("assert", "AssertionError"))'),
 ]
 
 HEADER = ("# The lean core's approved list\n\nEach row is a behaviour of the lean core, the test that guards it, and the "
