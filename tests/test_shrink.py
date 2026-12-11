@@ -364,3 +364,23 @@ def test_shrink_a_function_moved_and_cut_in_one_commit_starts_where_it_was(tmp_p
     put(r, "M.cpp", body, "grown back\n\nItem: T2\nItem-done: T2")
     p = check(r)
     assert p.returncode == 1 and "shrink owed on function A.cpp::Big" in p.stdout, p.stdout
+
+
+def test_shrink_a_rename_booked_before_its_code_lands_is_no_new_piece(tmp_path):
+    """The owner's RN item (10 Dec): the size book's --rename was committed one commit before the renamed code landed;
+    the class then read as new ("from 0 lines to at most -34"), and every listed piece whose lines only took the new
+    name owed a shrink."""
+    cls = "class Old {\n" + "".join(f"    int c{i} = {i};\n" for i in range(60)) + "};\n"
+    user = "Old* p = nullptr;\n" + code("u", 99)
+    r = shrink_repo(tmp_path, {"A.cpp": cls, "C.cpp": user}, limits={"max_file_lines": 80, "max_class_lines": 50},
+                    maps={"class Old": "CUT", "file C.cpp": "CUT"})
+    (r / "A.cpp").write_text(cls.replace("Old", "New")); (r / "C.cpp").write_text(user.replace("Old", "New"))
+    p = sh(f'{PY} {FG}/structure.py --rename Old=New "the rename item"', r)
+    assert p.returncode == 0, p.stdout
+    (r / "docs" / "maps" / "Old.md").write_text("Piece: class New\nOwed-by: CUT\nGoes-to: src/new/**\n")
+    sh("git add structure_baseline.json STRUCTURE_LOG.md docs", r)
+    empty(r, "the books first\n\nItem: RN")
+    sh("git add -A", r); empty(r, "the code\n\nItem: RN")
+    empty(r, "done\n\nItem-done: RN")
+    p = check(r)
+    assert p.returncode == 0, "PROOF: a rename booked before its code read as a new piece or a change: " + p.stdout

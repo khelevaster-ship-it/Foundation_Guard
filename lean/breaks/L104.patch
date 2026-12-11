@@ -1,6 +1,6 @@
 --- a/extras/checks/shrink.py
 +++ b/extras/checks/shrink.py
-@@ -400,7 +400,7 @@
+@@ -403,7 +403,7 @@
      ev["logged"] = bool(re.search(r"^\+.*baseline (written|entry added)", log, re.M))
      ev["renamed"] = after["renames"][len(before["renames"]):] if after["renames"][:len(before["renames"])] == before["renames"] else []
      was = {renamed(lb, ev["renamed"]): _value(before, lb) for lb in pieces(before)

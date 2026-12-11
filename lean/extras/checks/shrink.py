@@ -346,7 +346,7 @@ def _moved_entry(before, label, new):
     return any(not _above(new, v) for v in olds)
 
 
-def _touches(ctx, sha, parent, changed, base, pairs=()):
+def _touches(ctx, sha, parent, changed, base, pairs=(), words=()):
     """{label: what the commit did to it} for every listed piece whose code lines it changed (a renamed piece is read
     under its new name after the commit, so a rename is no cut)."""
     out = {}
@@ -355,8 +355,11 @@ def _touches(ctx, sha, parent, changed, base, pairs=()):
         if not set(paths_of(label, ctx.class_files, ctx.followed) + paths_of(new, ctx.class_files, ctx.followed)) & set(changed):
             continue
         b, a = view(ctx, parent, label, changed), view(ctx, sha, new, changed)
-        if new != label:                                   # the renamed words alone are no change to the piece
-            b = dict(b, code=[renamed("x " + l, pairs)[2:] for l in b["code"]], all=[renamed("x " + l, pairs)[2:] for l in b["all"]])
+        if not b["present"] and a["present"] and _value(base, label) is not None and not BRK("shrink_rename_ahead"):
+            continue                                       # renamed in the books before the code: it lands, it isn't new
+        if new != label or words:                          # the renamed words alone are no change to the piece
+            w = words or pairs
+            b = dict(b, code=[renamed("x " + l, w)[2:] for l in b["code"]], all=[renamed("x " + l, w)[2:] for l in b["all"]])
         cb, ca = collections.Counter(b["code"]), collections.Counter(a["code"])
         if cb == ca:
             continue
@@ -411,7 +414,8 @@ def event(ctx, sha, parent, msg, changed):
             pre = ctx.repo.baseline(cut + "^")
             ev["restore"] = {lb: recorded(pre, lb) for lb in pieces(pre) if lb.split(" ", 1)[0] in SIZED}
     if parent:
-        ev["touch"] = _touches(ctx, sha, parent, changed, before, ev["renamed"])
+        words = [] if BRK("shrink_rename_ahead") else [tuple(x) for x in before["renames"]] + list(ev["renamed"])
+        ev["touch"] = _touches(ctx, sha, parent, changed, before, ev["renamed"], words)
     ev["followed"] = dict(ctx.followed)
     return ev
 
