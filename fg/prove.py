@@ -20,28 +20,33 @@ def run_check(cfg, check, env_extra=None):
     env = dict(os.environ); env.update(env_extra or {})
     cmd = cfg["check_command"].replace("{check}", check)
     p = subprocess.run(cmd, shell=True, cwd=cfg["_root"], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=cfg.get("check_timeout_s", 1800))
-    return p.returncode == 0, (p.stdout + p.stderr)[-600:]
+    return p.returncode == 0, (p.stdout + p.stderr)[-600:], p.returncode
 
 
 def prove(cfg, r):
-    ok0, out0 = run_check(cfg, r["check"])
+    ok0, out0, _ = run_check(cfg, r["check"])
     if not ok0:
         return {"id": r["id"], "verdict": "FAILS_UNBROKEN", "detail": out0}
     brk = r["break"]; root = cfg["_root"]
     if brk.startswith("env:"):
         k, v = brk[4:].split("=", 1)
-        ok1, out1 = run_check(cfg, r["check"], {k: v})
+        ok1, out1, code1 = run_check(cfg, r["check"], {k: v})
     else:
         patch = os.path.join(root, brk[6:])
         a = subprocess.run(["git", "apply", patch], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if a.returncode != 0:
             return {"id": r["id"], "verdict": "BREAK_DID_NOT_APPLY", "detail": a.stderr[-400:]}
         try:
-            ok1, out1 = run_check(cfg, r["check"])
+            ok1, out1, code1 = run_check(cfg, r["check"])
         finally:
             subprocess.run(["git", "apply", "-R", patch], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if os.environ.get("FG_BREAK") == "prove_stale":
         ok1 = False
+    if not ok1 and code1 != 1 and os.environ.get("FG_BREAK") != "prove_errored":
+        # exit 1 is a check that ran and failed; any other (2: a collection or import error, 4: a usage error, 5: no test
+        # collected, or a crash) never reached the check, so it proves nothing about it
+        return {"id": r["id"], "verdict": "ERRORED", "detail": f"with the feature broken the check stopped with an error "
+                f"(exit {code1}) instead of failing: it never reached its own check\n" + out1[-400:]}
     return {"id": r["id"], "verdict": "STALE" if ok1 else "PROVEN", "detail": "" if not ok1 else "the check still passed with the feature broken"}
 
 

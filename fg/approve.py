@@ -74,6 +74,9 @@ def main(argv):
               f"Fix the test or the feature first. What it printed:\n{res['detail'][-400:]}"); return 1
     if res["verdict"] == "BREAK_DID_NOT_APPLY":
         print(f"FoundationGuard: not added. The patch in --break didn't apply cleanly:\n{res['detail']}"); return 1
+    if res["verdict"] == "ERRORED":
+        print(f"FoundationGuard: not added. With the feature switched off ({a.__dict__['break']}) the test '{a.check}' "
+              f"stopped with an error instead of failing, so it never reached its own check:\n{res['detail'][-400:]}"); return 1
     if res["verdict"] == "STALE":
         print(f"FoundationGuard: not added. With the feature switched off ({a.__dict__['break']}) the test '{a.check}' STILL PASSES, "
               "so it would not notice if this feature broke. Either the switch doesn't really turn the feature off (add it to the "
