@@ -1,0 +1,11 @@
+--- a/extras/checks/shrink.py
++++ b/extras/checks/shrink.py
+@@ -355,7 +355,7 @@
+         if not set(paths_of(label, ctx.class_files, ctx.followed) + paths_of(new, ctx.class_files, ctx.followed)) & set(changed):
+             continue
+         b, a = view(ctx, parent, label, changed), view(ctx, sha, new, changed)
+-        if not b["present"] and a["present"] and _value(base, label) is not None and not BRK("shrink_rename_ahead"):
++        if not b["present"] and a["present"] and _value(base, label) is not None and False:
+             continue                                       # renamed in the books before the code: it lands, it isn't new
+         if new != label or words:                          # the renamed words alone are no change to the piece
+             w = words or pairs
