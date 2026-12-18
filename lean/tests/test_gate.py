@@ -344,6 +344,59 @@ def set_cfg(proj, env, **kv):
     sh(proj, "git", "merge", "-q", "--ff-only", "main", env=env)
 
 
+def scratch(proj, env, sha):
+    """A scratch copy of the project on the same git folder, standing on a detached commit (as the game PC gates)."""
+    d = proj + "_scratch"
+    sh(proj, "git", "worktree", "add", "-q", "--detach", d, sha, env=env)
+    return d
+
+
+def test_a_gate_on_a_scratch_copy_counts_at_upload(proj, env):
+    set_cfg(proj, env, work_branch="work")
+    commit(proj, env, "notes.txt", "x\n")
+    a = head(proj, env)
+    p = gate(scratch(proj, env, a), env, "--gate")
+    assert p.returncode == 0 and "gate passed on %s" % a[:10] in p.stdout, p.stdout
+    p = gate(proj, env)                                   # the project, moved onto that exact commit, uploads it
+    assert p.returncode == 0 and "already passed the gate" in p.stdout and "TESTS" not in p.stdout, p.stdout
+    assert remote_head(proj, env) == a
+
+
+def test_a_scratch_pass_covers_only_its_own_commit(proj, env):
+    set_cfg(proj, env, work_branch="work")
+    commit(proj, env, "notes.txt", "x\n")
+    assert gate(scratch(proj, env, head(proj, env)), env, "--gate").returncode == 0
+    commit(proj, env, "notes.txt", "y\n")
+    p = gate(proj, env)                                   # a different commit runs the whole gate
+    assert p.returncode == 0 and "already passed" not in p.stdout and "TESTS passed" in p.stdout, p.stdout
+    assert remote_head(proj, env) == head(proj, env)
+
+
+def test_a_scratch_gate_is_judged_on_what_the_upload_adds(proj, env):
+    set_cfg(proj, env, work_branch="work")
+    commit(proj, env, "notes.txt", "x\n", msg="secret-model-name")          # already on GitHub before the kit
+    sh(proj, "git", "push", "-q", "--no-verify", "-u", "origin", "work", env=env)
+    commit(proj, env, "notes.txt", "y\n")
+    p = gate(scratch(proj, env, head(proj, env)), env, "--gate")
+    assert p.returncode == 0 and "Compared with origin/work: 1 commit(s)" in p.stdout, p.stdout
+
+
+def test_off_the_work_branch_only_the_check_runs_and_the_rest_still_refuses(proj, env):
+    set_cfg(proj, env, work_branch="work")
+    commit(proj, env, "notes.txt", "x\n")
+    d = scratch(proj, env, head(proj, env))
+    assert "not on a branch" in gate(d, env).stdout            # an upload from the scratch copy
+    for flag in ("--force", "--tags", "--no-verify"):
+        assert "never allowed" in gate(d, env, "--gate", flag).stdout
+    open(os.path.join(d, "notes.txt"), "a").write("z\n")
+    assert "commit your changes first" in gate(d, env, "--gate").stdout
+    sh(proj, "git", "checkout", "-q", "-b", "other", env=env)
+    assert "uploads only 'work'" in gate(proj, env).stdout
+    sh(proj, "git", "checkout", "-q", "main", env=env)
+    assert "protected" in gate(proj, env, "--gate").stdout
+    assert remote_head(proj, env, "other") == "" and remote_head(proj, env) == ""
+
+
 def test_a_folder_changed_by_the_checks_uploads_nothing(proj, env):
     set_cfg(proj, env, gate_command="%s -c \"open('notes.txt', 'a').write('z')\"" % sys.executable, test_log=None)
     commit(proj, env, "notes.txt", "x\n")

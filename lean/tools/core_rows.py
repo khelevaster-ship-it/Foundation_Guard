@@ -22,6 +22,7 @@ ATTACK = 'An outside reader\'s attack list on the public post, relayed by the ow
 FIRSTRUN = 'The first live run on the owner\'s PC, 1 Dec 2026 (the trial the owner chose: "Yes, try it for a week")'
 REREVIEW = 'Outside re-review of the merged fixes, relayed by the owner 1 Dec 2026 18:22 UTC'
 REVIEW = 'Outside reviews 2 and 3 of the lean core, relayed by the owner 1 Dec 2026 ("3 critiques coming")'
+SCRATCH = 'The owner\'s card, 17 Dec 2026: a check passed on a scratch copy counts at upload ("Yes, change the kit")'
 STRICTW = 'Owner, 1 Dec 2026 ("ok that works"): the odd-spelling stops as an optional strict add-on for weaker models'
 
 # (id, behaviour, owner's words, test, file, old text, new text)
@@ -351,6 +352,17 @@ ROWS = [
              "every group on", "The owner's card, 11 Dec 2026: switchable groups with a smaller default",
      "test_setup_gives_a_new_project_the_smaller_refuse_list", "fg/setup.py",
      ', "refuse_off": ["history", "github"]}', '}'),
+    ("L114", "A check-only gate run may stand on a scratch copy of the project (detached or another branch); its pass "
+             "counts when the work branch uploads that exact commit, with no second test run", SCRATCH,
+     "test_a_gate_on_a_scratch_copy_counts_at_upload", "fg/gate.py",
+     '    if not br and "--gate" not in argv:', '    if not br:'),
+    ("L115", "A gate run on a scratch copy is judged on what the work branch's upload would add, not on everything since "
+             "main", SCRATCH, "test_a_scratch_gate_is_judged_on_what_the_upload_adds", "fg/gate.py",
+     '"-q", (cfg.get("work_branch") or "") + "@{upstream}")', '"-q", "@{upstream}")'),
+    ("L116", "Off the work branch only the check runs: an upload from there, forced, tag and no-verify runs, a protected "
+             "branch and a folder with uncommitted changes are still refused", SCRATCH,
+     "test_off_the_work_branch_only_the_check_runs_and_the_rest_still_refuses", "fg/gate.py",
+     '    if not clean(cfg["_root"]):', '    if not clean(cfg["_root"]) and "--gate" not in argv:'),
     ("L067", "Setup stops when GitHub's lock on main is off (a pull request, no forced uploads, no deleting); a branch "
              "that isn't on GitHub is skipped", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),
