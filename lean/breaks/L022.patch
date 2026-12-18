@@ -2,7 +2,7 @@
 +++ b/fg/gate.py
 @@ -105,7 +105,7 @@
          return "'%s' is protected; it changes only through a pull request the owner merges." % br
-     if cfg.get("work_branch") and br != cfg["work_branch"]:
+     if cfg.get("work_branch") and br != cfg["work_branch"] and "--gate" not in argv:
          return "this project uploads only '%s'." % cfg["work_branch"]
 -    if not clean(cfg["_root"]):
 +    if False:

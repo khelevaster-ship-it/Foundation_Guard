@@ -67,6 +67,12 @@ Then the helper uploads with:
 python ~/.foundationguard/kit/fg/gate.py
 ```
 
+The long test run can happen first on a scratch copy of the project (a `git worktree` that shares its git folder, on a
+detached commit or another branch): `gate.py --gate` there checks only and records the pass. When the work branch then
+stands on that exact commit, the upload says it already passed and doesn't run the tests again; any other commit runs
+the whole gate. The scratch run is judged on what the work branch's upload would add. Uploads still go only from the
+work branch, and forced, tag and no-verify runs, protected branches and uncommitted changes are refused there too.
+
 ## Strict, for weaker models and other AI tools
 
 A frontier model that is refused usually does other work. A smaller model, or another AI tool, is more likely to try

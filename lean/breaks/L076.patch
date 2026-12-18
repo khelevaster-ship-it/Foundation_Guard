@@ -2,7 +2,7 @@
 +++ b/fg/gate.py
 @@ -125,7 +125,7 @@
      root = cfg["_root"]
-     br = C.git(root, "branch", "--show-current").stdout.strip()
+     br = cfg.get("work_branch") or C.git(root, "branch", "--show-current").stdout.strip()
      if br:                                  # asked of GitHub itself: a local ref or upstream setting can't stand in
 -        p = C.git(root, "ls-remote", "origin", "refs/heads/" + br)
 +        p = C.git(root, "rev-parse", "origin/" + br)

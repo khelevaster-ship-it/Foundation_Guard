@@ -1,0 +1,11 @@
+--- a/fg/gate.py
++++ b/fg/gate.py
+@@ -112,7 +112,7 @@
+ 
+ def upload_range(cfg):
+     root = cfg["_root"]
+-    up = C.git(root, "rev-parse", "--verify", "-q", (cfg.get("work_branch") or "") + "@{upstream}").stdout.strip()
++    up = C.git(root, "rev-parse", "--verify", "-q", "@{upstream}").stdout.strip()
+     if up:
+         return up + "..HEAD"
+     base = N.main_ref(cfg)

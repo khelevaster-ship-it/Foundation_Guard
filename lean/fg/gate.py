@@ -1,7 +1,7 @@
 """FoundationGuard lean: the upload gate. Only the exact version that passed the checks uploads.
 
   python fg/gate.py                      check this commit and, if it passes, upload exactly it to the work branch
-  python fg/gate.py --gate               check only (records the pass)
+  python fg/gate.py --gate               check only (records the pass; may run on a scratch copy of the project)
   python fg/gate.py --owner-yes "words"  the owner's yes to the held approved-list lines (the owner's own terminal only)
 
 The checks, in order (the quick ones first, so a long test run isn't wasted):
@@ -99,11 +99,11 @@ def clean(root):
 def refuse_reason(cfg, argv, br):
     if any(a in argv for a in ("--force", "-f", "--tags", "--mirror", "--delete", "--no-verify")):
         return "force, tag, mirror, delete and no-verify are never allowed."
-    if not br:
+    if not br and "--gate" not in argv:         # a check-only run may stand on a scratch copy (detached)
         return "not on a branch."
     if br.lower() in [b.lower() for b in cfg["protected_branches"]]:
         return "'%s' is protected; it changes only through a pull request the owner merges." % br
-    if cfg.get("work_branch") and br != cfg["work_branch"]:
+    if cfg.get("work_branch") and br != cfg["work_branch"] and "--gate" not in argv:
         return "this project uploads only '%s'." % cfg["work_branch"]
     if not clean(cfg["_root"]):
         return "commit your changes first (the gate tests a commit, not a folder)."
@@ -112,7 +112,7 @@ def refuse_reason(cfg, argv, br):
 
 def upload_range(cfg):
     root = cfg["_root"]
-    up = C.git(root, "rev-parse", "--verify", "-q", "@{upstream}").stdout.strip()
+    up = C.git(root, "rev-parse", "--verify", "-q", (cfg.get("work_branch") or "") + "@{upstream}").stdout.strip()
     if up:
         return up + "..HEAD"
     base = N.main_ref(cfg)
@@ -123,7 +123,7 @@ def upload_range(cfg):
 def upload_base(cfg):
     """What this upload is judged against: the copy already uploaded, or main's merge base for a new branch."""
     root = cfg["_root"]
-    br = C.git(root, "branch", "--show-current").stdout.strip()
+    br = cfg.get("work_branch") or C.git(root, "branch", "--show-current").stdout.strip()
     if br:                                  # asked of GitHub itself: a local ref or upstream setting can't stand in
         p = C.git(root, "ls-remote", "origin", "refs/heads/" + br)
         sha = p.stdout.split()[0] if p.returncode == 0 and p.stdout.strip() else ""

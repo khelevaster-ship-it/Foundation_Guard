@@ -1,0 +1,11 @@
+--- a/fg/gate.py
++++ b/fg/gate.py
+@@ -99,7 +99,7 @@
+ def refuse_reason(cfg, argv, br):
+     if any(a in argv for a in ("--force", "-f", "--tags", "--mirror", "--delete", "--no-verify")):
+         return "force, tag, mirror, delete and no-verify are never allowed."
+-    if not br and "--gate" not in argv:         # a check-only run may stand on a scratch copy (detached)
++    if not br:         # a check-only run may stand on a scratch copy (detached)
+         return "not on a branch."
+     if br.lower() in [b.lower() for b in cfg["protected_branches"]]:
+         return "'%s' is protected; it changes only through a pull request the owner merges." % br
