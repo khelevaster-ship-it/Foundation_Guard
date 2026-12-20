@@ -39,7 +39,7 @@ DEFAULTS = {
     "owner_only": [],
 }
 USED = set(DEFAULTS) | {"guard_paths", "block_while_running", "job_patterns", "extra_block", "also_guard", "refuse_off", "strict",
-                        "upload_commands", "_comment"}
+                        "upload_commands", "additions_only", "_comment"}
 
 
 def _utf8():

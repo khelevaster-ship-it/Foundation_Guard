@@ -1,0 +1,11 @@
+--- a/extras/counter/addonly.py
++++ b/extras/counter/addonly.py
+@@ -91,7 +91,7 @@
+         return LG.judge(cfg, path, old, new) or None
+     if not AD.is_test_file(path, cfg):
+         return "its name doesn't mark it as a test file (like FooTests.cpp or test_foo.py)"
+-    if old.strip() and not only_inserts(old, new):
++    if False:
+         return "it removes or changes lines of a test file that were there"
+     return AD.only_adds(path, old, new, cfg)
+ 

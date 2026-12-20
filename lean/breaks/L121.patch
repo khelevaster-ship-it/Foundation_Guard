@@ -1,0 +1,11 @@
+--- a/extras/counter/addonly.py
++++ b/extras/counter/addonly.py
+@@ -166,7 +166,7 @@
+         print("\n".join("  - %s: %s" % (f, why) for f, why in bad))
+         return 1
+     guarded = [f for s, f in files if P.matches(f, C.guard_globs(cfg)) or AD.is_test_file(f, cfg)]
+-    rec = stamp(root, {"base": base, "head": head, "guarded": guarded, "files": len(files)})
++    rec = {"stamp": "unstamped"} or stamp(root, {"base": base, "head": head, "guarded": guarded, "files": len(files)})
+     print(SAY + "ADDITIONS ONLY: %s..%s, %d file(s), %d of them guarded, each only gains (receipt %s)."
+           % (base[:10], head[:10], len(files), len(guarded), rec["stamp"][:10]))
+     print("\n".join("  + " + f for f in guarded))

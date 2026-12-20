@@ -22,6 +22,7 @@ ATTACK = 'An outside reader\'s attack list on the public post, relayed by the ow
 FIRSTRUN = 'The first live run on the owner\'s PC, 1 Dec 2026 (the trial the owner chose: "Yes, try it for a week")'
 REREVIEW = 'Outside re-review of the merged fixes, relayed by the owner 1 Dec 2026 18:22 UTC'
 REVIEW = 'Outside reviews 2 and 3 of the lean core, relayed by the owner 1 Dec 2026 ("3 critiques coming")'
+ADDONLY = 'The owner\'s card, 21 Dec 2026 ("Proof plus one standing line"): new test files land without the owner\'s paste'
 SCRATCH = 'The owner\'s card, 17 Dec 2026: a check passed on a scratch copy counts at upload ("Yes, change the kit")'
 STRICTW = 'Owner, 1 Dec 2026 ("ok that works"): the odd-spelling stops as an optional strict add-on for weaker models'
 
@@ -363,6 +364,37 @@ ROWS = [
              "branch and a folder with uncommitted changes are still refused", SCRATCH,
      "test_off_the_work_branch_only_the_check_runs_and_the_rest_still_refuses", "fg/gate.py",
      '    if not clean(cfg["_root"]):', '    if not clean(cfg["_root"]) and "--gate" not in argv:'),
+    ("L117", "The additions-only receipt refuses the owner's own files (the approved list, the kit's settings, "
+             "owner_only, test-runner settings) even when a change only adds to them", ADDONLY,
+     "test_the_owners_own_files_are_refused_even_when_only_added_to", "extras/counter/addonly.py",
+     "    if P.matches(path, owners(cfg)):", "    if False:"),
+    ("L118", "The additions-only receipt refuses a guarded file deleted, renamed or changed in kind", ADDONLY,
+     "test_a_renamed_test_file_is_refused", "extras/counter/addonly.py",
+     '    if status not in ("A", "M"):', "    if False:"),
+    ("L119", "The additions-only receipt refuses a loosening made only of inserted lines (an early return, a skip, a "
+             "top-level line, an old test's name), also with inserts switched on", ADDONLY,
+     "test_a_line_inserted_into_an_existing_test_is_refused", "extras/counter/addonly.py",
+     "    return AD.only_adds(path, old, new, cfg)", "    return None"),
+    ("L120", "The additions-only receipt refuses any removed or changed line of a test file, a recorded value filled "
+             "in included", ADDONLY, "test_a_recorded_value_filled_in_a_test_is_a_changed_line",
+     "extras/counter/addonly.py", "    if old.strip() and not only_inserts(old, new):", "    if False:"),
+    ("L121", "Only new test files in the folders the owner listed get a stamped receipt for that exact range", ADDONLY,
+     "test_pure_additions_to_guarded_files_get_a_stamped_receipt", "extras/counter/addonly.py",
+     '    rec = stamp(root, {"base": base', '    rec = {"stamp": "unstamped"} or stamp(root, {"base": base'),
+    ("L122", "A guarded file outside the folders listed in additions_only gets no receipt", ADDONLY,
+     "test_a_guarded_file_outside_the_listed_folders_is_refused", "extras/counter/addonly.py",
+     '    if not ledger and not P.matches(path, opt.get("paths") or []):', "    if False:"),
+    ("L123", "A receipt counts only for the exact commit it ends at", ADDONLY,
+     "test_a_receipt_counts_only_for_its_own_commit", "extras/counter/addonly.py",
+     '    good = [r for r in PR.read(cfg, "additions") if not r.get("_bad") and r.get("head") == commit]',
+     '    good = [r for r in PR.read(cfg, "additions") if not r.get("_bad")]'),
+    ("L124", "A change to a test file that was there gets no receipt unless the owner switched inserts on", ADDONLY,
+     "test_a_new_test_added_to_an_old_file_needs_the_switch", "extras/counter/addonly.py",
+     '    if status == "M" and not ledger and opt.get("inserts") is not True:', "    if False:"),
+    ("L125", "Ledger rows get no receipt unless the owner switched ledgers on", ADDONLY,
+     "test_ledger_rows_need_the_switch", "extras/counter/addonly.py",
+     '    ledger = status == "M" and opt.get("ledgers") is True and LG.kind_of(cfg, path)',
+     '    ledger = status == "M" and LG.kind_of(cfg, path)'),
     ("L067", "Setup stops when GitHub's lock on main is off (a pull request, no forced uploads, no deleting); a branch "
              "that isn't on GitHub is skipped", REVIEW, "test_setup_stops_when_githubs_lock_is_off",
      "fg/setup.py", '    if lock.startswith("off") and', '    if False and'),
