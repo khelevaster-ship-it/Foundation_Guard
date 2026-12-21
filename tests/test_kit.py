@@ -931,6 +931,21 @@ def test_secret_scan_stops_a_push(tmp_path):
     p = sh(f"{PY} {FG}/push.py", r)
     assert p.returncode == 1 and "SECRETS FAIL" in p.stdout and "net.py" in p.stdout, p.stdout
 
+def test_secret_scan_reads_every_commit_name_and_line(tmp_path):
+    # a key taken out in a later commit still goes up in the earlier one; names with accents, a form feed in the line, a
+    # line starting "++" and the user's own diff settings hid a key too (21 Dec); a range it can't read stops the push
+    r = repo(tmp_path); key = 'API_KEY = "sk-proj-9fQ2LmZx7TbV4nR8sW1kY6pD3hJ0aE5c"\n'
+    scan = lambda rng: sh(f"{PY} {FG}/secretscan.py --range {rng}", r)
+    sh("git config diff.noprefix true", r)
+    for name, text in {"a.py": key, "cl\u00e9.py": key, "b.py": "++ note\n" + key, "c.py": "x = 1 \f " + key}.items():
+        _write(r, {name: text}); _commit(r)
+        assert "SECRETS FAIL" in scan("HEAD~1..HEAD").stdout, name
+        _write(r, {name: "ok = 1\n"}); _commit(r)
+        assert "SECRETS FAIL" in scan("HEAD~2..HEAD").stdout, name + " taken out again"
+        assert scan("HEAD~1..HEAD").returncode == 0, name
+    p = scan("0" * 39 + "1..HEAD")
+    assert p.returncode != 0 and "none found" not in p.stdout, p.stdout
+
 def test_secret_scan_in_prepush_hook(tmp_path):
     # pushes by other tools (plain git push with the hook installed) are scanned too
     r = repo(tmp_path); sh(f"{PY} {FG}/install.py", r)

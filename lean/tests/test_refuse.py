@@ -457,3 +457,48 @@ def test_a_script_files_arguments_are_words_not_code(proj):
     assert not refused(proj, "python %s --remove-old --copy" % kit)
     assert refused(proj, "python -c \"import shutil; shutil.copy('x', '/home/u/.foundationguard/kit/fg/refuse.py')\"")
     assert refused(proj, "python - <<'EOF'\nimport os; os.rename('a', '.git/hooks/pre-push')\nEOF")
+
+
+# ---------- picking a side in a merge conflict ----------
+
+@pytest.fixture()
+def conflict(proj):
+    """A merge stopped on a.txt, exactly as git left it."""
+    a = os.path.join(proj, "a.txt")
+    for br, text in (("other", "theirs\n"), ("work", "ours\n")):
+        git(proj, "checkout", "-q", "-B", br, "work") if br == "other" else git(proj, "checkout", "-q", "work")
+        with open(a, "w") as f:
+            f.write(text)
+        git(proj, "commit", "-q", "-am", br)
+    subprocess.run(["git", "-C", proj, "merge", "other"], capture_output=True)
+    assert "<<<<<<<" in open(a).read()
+    return proj
+
+
+SIDES = ("git checkout --ours a.txt", "git checkout --theirs -- a.txt", "git restore --ours a.txt",
+         "git restore --theirs -- a.txt", "git checkout --ours .")
+
+
+def test_picking_a_side_of_an_untouched_conflict_goes_through(conflict):
+    for c in SIDES:
+        assert not refused(conflict, c), c            # both sides are in commits: nothing is lost
+    p = os.path.join(conflict, "a.txt")
+    with open(p, "rb") as f:
+        data = f.read()
+    with open(p, "wb") as f:                          # the same conflict in a Windows working copy
+        f.write(data.replace(b"\n", b"\r\n"))
+    assert not refused(conflict, SIDES[0])
+
+
+def test_picking_a_side_over_hand_work_is_refused(conflict):
+    for c in ("git checkout a.txt", "git checkout HEAD -- a.txt", "git restore a.txt", "git checkout -f",
+              "(sleep 60; git checkout --ours a.txt) &"):
+        assert refused(conflict, c), c                # not a side, or acts later
+    with open(os.path.join(conflict, "b.txt"), "w") as f:
+        f.write("b\n")
+    git(conflict, "add", "b.txt")
+    assert refused(conflict, "git checkout --ours .") # a changed file that isn't in conflict is under the same path
+    with open(os.path.join(conflict, "a.txt"), "a") as f:
+        f.write("a line written while resolving\n")
+    for c in SIDES:
+        assert refused(conflict, c), c

@@ -1,6 +1,6 @@
 --- a/fg/setup.py
 +++ b/fg/setup.py
-@@ -335,7 +335,6 @@
+@@ -324,7 +324,6 @@
      claude_settings(root, cfg=cfg)
      say("the AI tool may run the upload command without asking you (the gate inside still runs every check): " +
          ", ".join(r[5:-1] for r in upload_rules(cfg)) + ".")

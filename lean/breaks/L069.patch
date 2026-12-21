@@ -1,7 +1,7 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -391,7 +391,7 @@
-         if paths and dirty(d, paths):
+@@ -407,7 +407,7 @@
+         if paths and dirty(d, paths) and not picks_a_side(d, args, paths):
              return "restoring files over changed ones " + LOSE[3:]
          return None
 -    if sub == "rm" and ("f" in flags or "--force" in args) and not ("--cached" in args or "n" in flags or "--dry-run" in args):

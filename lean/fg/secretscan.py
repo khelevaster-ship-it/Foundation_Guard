@@ -63,22 +63,17 @@ def looks_secret_value(v):
 
 def _shape_hit(name, m, line):
     """True if a known key shape really is a secret here (not a documented example or a look-alike)."""
-    if not m or m.group(0) in DOC_EXAMPLES:
-        return False
-    if name == "AWS access key" and any(d in line for d in DOC_EXAMPLES):
+    if not m or m.group(0) in DOC_EXAMPLES or name == "AWS access key" and any(d in line for d in DOC_EXAMPLES):
         return False
     if name == "password in a web address" and not looks_secret_value(m.group(1)):
         return False
     return not (name == "OpenAI key" and "sk-ant-" in line)
 
 
-CODE_WORDS = ("lambda", "None", "True", "False", "not", "and", "or", "if", "for")
-
-
 def _is_code_value(m, line, val):
     """An unquoted value that is code (a name, a call, a keyword), not a written-in secret."""
     sep = line[m.start("val") - 3:m.start("val")]
-    if "," in sep or val.endswith(":") or val in CODE_WORDS:
+    if "," in sep or val.endswith(":") or val in "lambda None True False not and or if for".split():
         return True
     if "(" in val or "::" in val or "->" in val:                     # a function call: the value is read at run time
         return True
@@ -113,30 +108,43 @@ def allowed(path, line, rules):
     return any(fnmatch.fnmatch(path, g) and (not w or w in line) for g, w in rules)
 
 
+def _git(root, *a):
+    p = subprocess.run(["git", "-c", "core.quotePath=false", "-c", "log.showRoot=true", *a], cwd=root, capture_output=True)
+    if p.returncode and a[0] in ("log", "diff", "ls-files"):
+        raise RuntimeError("the secret scan couldn't read the changes, so nothing goes up: " + p.stderr.decode("utf-8", "replace")[:300])
+    return p.stdout.decode("utf-8", "replace")
+
+
 BINARY = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".uasset", ".umap", ".wav", ".ogg", ".mp3", ".fbx", ".glb", ".zip", ".ttf", ".otf", ".exr", ".psd")
 
 
 def added_lines(root, rng):
-    """[(path, line)] added in the commit range (A..B), by git diff."""
-    p = subprocess.run(["git", "diff", "-U0", "--no-color", "--no-ext-diff", rng], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    out, path = [], None
-    for l in p.stdout.splitlines():
-        if l.startswith("+++ "):
-            path = l[6:] if l.startswith("+++ b/") else None
-        elif l.startswith("+") and path and not path.lower().endswith(BINARY):
-            out.append((path, l[1:]))
-    return out
+    """[(path, line)] every commit in the range (A..B) adds, and the whole range at once (what a merge itself changed). A
+    key taken out again in a later commit still goes up in the earlier one. A first upload (one commit, no range): all of it."""
+    show = "-U0 --no-color --no-ext-diff --no-textconv --no-relative --inter-hunk-context=0 --src-prefix=a/ --dst-prefix=b/"
+    out, path, left = [], "", 0
+    text = _git(root, "log", "-p", "--format=", *show.split(), rng)
+    for l in (text + "\n" + (_git(root, "diff", *show.split(), rng) if ".." in rng else "")).split("\n"):
+        if left and l.startswith("+"):                 # inside a hunk: a line of the file, whatever it looks like
+            left -= 1
+            if not path.lower().endswith(BINARY):
+                out.append((path, l[1:]))
+        elif l.startswith("+++ "):
+            path = l[4:].strip('"\t').partition("/")[2]
+        elif l.startswith("@@ "):
+            left = int(re.match(r"@@ -\S+ \+\d+(?:,(\d+))? @@", l)[1] or 1)
+    return list(dict.fromkeys(out if ".." in rng else out + tracked_lines(root)))
 
 
 def tracked_lines(root):
-    files = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.splitlines()
     out = []
-    for f in files:
+    for f in _git(root, "ls-files", "-z").split("\0"):
         if f.lower().endswith(BINARY): continue
         try:
-            with open(os.path.join(root, f), encoding="utf-8", errors="strict") as fh:
-                out += [(f, l.rstrip("\n")) for l in fh]
-        except (OSError, UnicodeDecodeError):
+            with open(os.path.join(root, f), "rb") as fh:
+                data = fh.read()
+            out += [(f, l) for l in data.decode("utf-8", "replace").split("\n") if b"\0" not in data[:8000]]
+        except OSError:
             continue
     return out
 
@@ -145,7 +153,6 @@ def scan(root, pairs):
     rules = allow_rules(root); hits = []
     for path, line in pairs:
         if path in ("secrets_allow.txt",) or len(line) > 4000: continue
-        if (path.startswith("fg/") or path.startswith("tests/test_secretscan.py")): continue   # the kit's own code
         r = find(line)
         if r and not allowed(path, line, rules):
             hits.append((path, r))
@@ -153,40 +160,32 @@ def scan(root, pairs):
 
 
 def default_range(cfg):
-    root = cfg["_root"]
-    up = subprocess.run(["git", "rev-parse", "--verify", "-q", "@{upstream}"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
-    if up: return up + "..HEAD"
-    for ref in ("origin/HEAD", "origin/main", "origin/master"):
-        mb = subprocess.run(["git", "merge-base", ref, "HEAD"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
-        if mb: return mb + "..HEAD"
-    return None
+    up = _git(cfg["_root"], "rev-parse", "--verify", "-q", "@{upstream}").strip()
+    return up + "..HEAD" if up else push_range(cfg["_root"], "HEAD", "0")
 
 
 def push_range(root, local_sha, remote_sha):
     """The commit range a pre-push would send: remote..local, or (new branch) from where it left the remote's branches."""
     if not set(remote_sha) <= {"0"}: return remote_sha + ".." + local_sha
     for ref in ("origin/HEAD", "origin/main", "origin/master"):
-        mb = subprocess.run(["git", "merge-base", ref, local_sha], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
+        mb = _git(root, "merge-base", ref, local_sha).strip()
         if mb: return mb + ".." + local_sha
     return None
 
 
 def report(hits):
     if not hits: return "SECRETS none found in the added lines"
-    seen = []
-    for h in hits:
-        if h not in seen: seen.append(h)
+    seen = list(dict.fromkeys(hits))
     return ("SECRETS FAIL: " + str(len(seen)) + " line(s) look like a password, key or token. Take it out, put it in an "
-            "environment variable, and change (rotate) the key if it was ever pushed:\n  " +
+            "environment variable, and change (rotate) the key if it was ever pushed. One already taken out again still goes "
+            "up in the older commit: `git reset --soft <the last uploaded commit>`, then commit again:\n  " +
             "\n  ".join(f"{p}: {r}" for p, r in seen[:20]) +
             "\n  (A false alarm? The owner can allow it with a line in secrets_allow.txt.)")
 
 
 def check(cfg, rng=None):
     root = cfg["_root"]
-    rng = rng or default_range(cfg)
-    pairs = added_lines(root, rng) if rng else tracked_lines(root)
-    hits = scan(root, pairs)
+    hits = scan(root, added_lines(root, rng or default_range(cfg) or "HEAD"))
     return not hits, report(hits)
 
 

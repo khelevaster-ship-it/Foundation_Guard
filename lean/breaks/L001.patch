@@ -8,4 +8,4 @@
 +    return False
  
  
- def git_args(w):
+ def picks_a_side(d, args, paths):

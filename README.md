@@ -2,7 +2,7 @@
 
 <p align="center">A safety kit for people who build software with AI coding helpers, including people who don't code.<br>It stops a helper from quietly weakening a test, switching off a check or pushing untested work.</p>
 
-<p align="center"><img src="https://img.shields.io/badge/version-0.8.6%20beta-3ddc97" alt="Version 0.8.6, beta"> <img src="https://img.shields.io/badge/rules%20proven-592-3ddc97" alt="592 rules proven"> <img src="https://img.shields.io/badge/python-3.10%2B-3776ab" alt="Python 3.10 or newer"> <img src="https://img.shields.io/badge/outside%20code-none-8b949e" alt="No outside code"> <img src="https://img.shields.io/badge/licence-MIT-8b949e" alt="MIT licence"></p>
+<p align="center"><img src="https://img.shields.io/badge/version-0.8.6%20beta-3ddc97" alt="Version 0.8.6, beta"> <img src="https://img.shields.io/badge/rules%20proven-603-3ddc97" alt="603 rules proven"> <img src="https://img.shields.io/badge/python-3.10%2B-3776ab" alt="Python 3.10 or newer"> <img src="https://img.shields.io/badge/outside%20code-none-8b949e" alt="No outside code"> <img src="https://img.shields.io/badge/licence-MIT-8b949e" alt="MIT licence"></p>
 
 <p align="center"><a href="#install">Install</a> · <a href="#what-it-stops">What it stops</a> · <a href="#proof">Proof</a> · <a href="#limits">Limits</a> · <a href="docs/GUIDE.md">Guide</a></p>
 
@@ -15,9 +15,11 @@
 > programmer has reviewed it yet.
 
 > [!TIP]
-> **New: [FoundationGuard lean](lean/README.md)**, a much smaller kit (about a tenth of the size) that asks the owner
-> almost nothing: it refuses what can't be undone, uploads only tested work, and shows weakened checks in a plain note
-> at merge. It is new and on trial on a real project; the full kit below is unchanged. [Watch the 45-second demo](lean/docs/media/foundationguard_lean_demo.mp4).
+> **Start with [FoundationGuard lean](lean/README.md).** It is a much smaller kit (about a tenth of the size) that
+> refuses what can't be undone, uploads only tested work, and shows weakened checks in a plain note at merge. After a
+> week's trial ([the numbers](lean/README.md#its-first-week-on-a-real-project), misses included) it replaced the full
+> kit on the project both were built for. The full kit below still works and gets fixes, but new work goes into
+> lean. [Watch the 45-second demo](lean/docs/media/foundationguard_lean_demo.mp4).
 
 ## See it stop something
 
@@ -40,7 +42,7 @@ helper that tries to give your yes opens your question instead.
 **A test in the way stays in the way.** The kit says when a change makes a check look weaker. A guard file changed
 without your yes is put back.
 
-**The rules are tested too.** Each of the 592 rules has a check that must fail when the rule is switched off on
+**The rules are tested too.** Each of the 603 rules has a check that must fail when the rule is switched off on
 purpose.
 
 AI review tools read the work afterwards and tell you what they think. FoundationGuard acts first, on your own
@@ -149,7 +151,7 @@ Results are AI-made and judged by their author. The full index is [evidence/EVID
 
 - **The kit's own tests** pass on Linux, Windows and macOS, on Python 3.10 and 3.12:
   [CI](https://github.com/khelevaster-ship-it/foundation_guard/actions/workflows/tests.yml).
-- **592 approved rules**, each proven by breaking its feature on purpose: [APPROVED.md](APPROVED.md), or run
+- **603 approved rules**, each proven by breaking its feature on purpose: [APPROVED.md](APPROVED.md), or run
   `python fg/prove.py --all`.
 - **A real game.** A helper tried to get bad work through a copy of a Godot game on Windows, and what got through
   was fixed: [CHANGELOG.md](CHANGELOG.md) (v0.8.6).

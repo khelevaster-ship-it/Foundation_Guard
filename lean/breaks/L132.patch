@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -309,7 +309,7 @@
+             made, now = git("merge-file", "-p", *sides), pathlib.Path(git_top(d) or d, f)
+         if x[:2] != b"UU" or not now.is_file() or same(now.read_bytes()) != same(made):
+             return False
+-    return bool(changed)
++    return False
+ 
+ 
+ def git_args(w):

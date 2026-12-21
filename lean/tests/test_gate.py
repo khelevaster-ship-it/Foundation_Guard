@@ -519,3 +519,84 @@ def test_setup_lets_the_ai_tool_run_only_the_upload_command(proj, env):
     assert "Bash(npm test)" in allow and len(allow) == 4, allow                     # no joiner, no wildcard but a last " *"
     sh(proj, sys.executable, os.path.join(FG, "setup.py"), "--remove", env=env)
     assert json.load(open(p))["permissions"]["allow"] == ["Bash(npm test)"]
+
+
+# ---------- the secret scan reads everything that goes up ----------
+
+KEY = 'AWS = "AKIA' + 'Q3EGRIPV7XK2MN4B"\n'               # made up; in two parts so this file holds no key
+
+
+def scanned(proj, env, files):
+    """The paths the secret scan reports for one new commit of these files."""
+    base = head(proj, env)
+    for k, v in files.items():
+        os.makedirs(os.path.dirname(os.path.join(proj, k)), exist_ok=True)
+        with open(os.path.join(proj, k), "w", encoding="utf-8", newline="") as f:
+            f.write(v)
+    sh(proj, "git", "add", "-A", env=env)
+    sh(proj, "git", "commit", "-q", "-m", "x", env=env)
+    return scan_range(proj, env, base + "..HEAD")
+
+
+def scan_range(proj, env, rng):
+    return sh(proj, sys.executable, os.path.join(FG, "secretscan.py"), "--range", rng, check=False, env=env)
+
+
+def test_the_secret_scan_reads_every_folder_and_file_name(proj, env):
+    for name in ("plain.py", "fg/a.py", "tests/test_secretscan.py", "cl\u00e9.py", "a folder/b c.py"):
+        p = scanned(proj, env, {name: KEY})
+        assert p.returncode == 1 and "%s: AWS access key" % name in p.stdout, name
+    if os.name != "nt":                                   # Windows has no such file names
+        assert scanned(proj, env, {'we"ird.py': KEY}).returncode == 1
+
+
+def test_the_secret_scan_reads_every_added_line(proj, env):
+    for n, text in enumerate(("++ note\n" + KEY, "x = 1 \f " + KEY, "x = 1 \u2028 " + KEY, "@@ -1 +1 @@\n" + KEY,
+                              "a\r" + KEY)):
+        assert scanned(proj, env, {"f%d.py" % n: text}).returncode == 1, repr(text)
+    assert scanned(proj, env, {"clean.py": "x = 1\n"}).returncode == 0
+
+
+def test_the_secret_scan_ignores_the_users_diff_settings(proj, env):
+    for k, v in (("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"), ("diff.interHunkContext", "9"),
+                 ("color.ui", "always"), ("diff.external", "true")):
+        sh(proj, "git", "config", k, v, env=env)
+        assert scanned(proj, env, {k + ".py": KEY}).returncode == 1, k
+        assert k + ".py: AWS" in scan_range(proj, env, "HEAD~1..HEAD").stdout, k
+
+
+def test_a_key_taken_out_in_a_later_commit_is_still_stopped(proj, env):
+    commit(proj, env, "a.py", KEY)
+    commit(proj, env, "a.py", "ok = 1\n")
+    p = gate(proj, env)
+    assert p.returncode != 0 and "SECRETS FAIL" in p.stdout and not remote_head(proj, env)
+
+
+def test_a_first_upload_is_scanned_from_its_first_commit(proj, env):
+    commit(proj, env, "a.py", KEY)
+    commit(proj, env, "a.py", "ok = 1\n")
+    assert scan_range(proj, env, "HEAD").returncode == 1
+    for ref in ("refs/remotes/origin/main", "refs/remotes/origin/HEAD"):
+        sh(proj, "git", "update-ref", "-d", ref, check=False, env=env)     # nothing of it is on GitHub yet
+    p = sh(proj, sys.executable, os.path.join(FG, "secretscan.py"), check=False, env=env)
+    assert p.returncode == 1 and "SECRETS FAIL" in p.stdout
+
+
+def test_a_range_the_secret_scan_cannot_read_stops(proj, env):
+    p = scan_range(proj, env, "0123456789012345678901234567890123456789..HEAD")
+    assert p.returncode != 0 and "nothing goes up" in p.stderr and "none found" not in p.stdout
+
+
+def test_setup_leaves_a_settings_file_it_cannot_read_alone(proj, env):
+    for name in (".claude/settings.json", "foundationguard.json"):
+        p = os.path.join(proj, name)
+        with open(p) as f:
+            good = f.read()
+        with open(p, "w") as f:
+            f.write(good + " ,")
+        r = sh(proj, sys.executable, os.path.join(FG, "setup.py"), "--strict", check=False, env=env)
+        with open(p) as f:
+            assert f.read() == good + " ,", name
+        assert r.returncode != 0 and "can't be read" in r.stderr, name
+        with open(p, "w") as f:
+            f.write(good)

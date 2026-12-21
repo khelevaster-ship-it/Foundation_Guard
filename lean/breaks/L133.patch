@@ -1,0 +1,11 @@
+--- a/fg/refuse.py
++++ b/fg/refuse.py
+@@ -307,7 +307,7 @@
+                 sides.append(os.path.join(t, n))
+                 pathlib.Path(sides[-1]).write_bytes(git("cat-file", "blob", ":%s:%s" % (n, f)))
+             made, now = git("merge-file", "-p", *sides), pathlib.Path(git_top(d) or d, f)
+-        if x[:2] != b"UU" or not now.is_file() or same(now.read_bytes()) != same(made):
++        if x[:2] != b"UU" or not now.is_file() or False:
+             return False
+     return bool(changed)
+ 

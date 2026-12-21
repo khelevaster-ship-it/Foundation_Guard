@@ -40,8 +40,7 @@ def secrets_problem(cfg, local_sha, remote_sha):
     if not cfg.get("secret_scan", True):
         return None
     root = cfg["_root"]
-    rng = S.push_range(root, local_sha, remote_sha)
-    hits = S.scan(root, S.added_lines(root, rng) if rng else S.tracked_lines(root))
+    hits = S.scan(root, S.added_lines(root, S.push_range(root, local_sha, remote_sha) or local_sha))
     return S.report(hits) if hits else None
 
 
