@@ -25,6 +25,7 @@ REVIEW = 'Outside reviews 2 and 3 of the lean core, relayed by the owner 1 Dec 2
 ADDONLY = 'The owner\'s card, 21 Dec 2026 ("Proof plus one standing line"): new test files land without the owner\'s paste'
 SCRATCH = 'The owner\'s card, 17 Dec 2026: a check passed on a scratch copy counts at upload ("Yes, change the kit")'
 STEPS = 'Owner, 21 Dec 2026 ("continuing any steps they can do"): the kit\'s open steps; '
+LANES = 'The build PC\'s two work folders, 21 Dec 2026: a pass in one made the other\'s whole test run start again (30 min)'
 SCANW = STEPS + "seven ways past the secret scan, found by hand on a throwaway project"
 SIDEW = STEPS + "picking a side in a merge was a wrong stop twice in the first live week"
 STRICTW = 'Owner, 1 Dec 2026 ("ok that works"): the odd-spelling stops as an optional strict add-on for weaker models'
@@ -117,7 +118,7 @@ ROWS = [
      "test_an_ordinary_weakened_test_is_shown_not_stopped", "fg/note.py",
      '        if what.startswith("approved behaviour") or', '        if True or what.startswith("approved behaviour") or'),
     ("L029", "git's pre-push hook refuses a commit that didn't pass the gate", '"The exact commit", as F002 and F052',
-     "test_prepush_refuses_a_commit_that_didnt_pass", "fg/prepush.py", "    if not why and local_sha != passed:",
+     "test_prepush_refuses_a_commit_that_didnt_pass", "fg/prepush.py", "    if not why and local_sha not in passed:",
      "    if False:"),
     ("L030", "A pass written into the kit's book by hand is not trusted",
      "owner's tool ideas, 13 Nov (Receipts), as F315", "test_a_hand_written_pass_is_not_trusted", "fg/proof.py",
@@ -435,6 +436,12 @@ ROWS = [
     ("L134", "Setup never writes over a settings file it can't read; it stops and says which", STEPS + "found while reading setup",
      "test_setup_leaves_a_settings_file_it_cannot_read_alone", "fg/setup.py",
      "    except ValueError:                                # never", "    except ValueError:\n        return {}\n    except KeyError:   # never"),
+    ("L135", "A pass still counts at upload when another folder has passed a commit since", LANES,
+     "test_a_pass_counts_after_another_folder_passed", "fg/gate.py",
+     '[r["commit"] for r in good if', '[r["commit"] for r in good[-1:] if'),
+    ("L136", "A pass that is neither the newest nor from the past three days, or was written by hand, doesn't count", LANES,
+     "test_an_old_or_hand_written_pass_does_not_count", "fg/gate.py",
+     "if r is good[-1] or time.time() - r[\"at\"] < 3 * 86400]", "]"),
 ]
 
 HEADER = ("# The lean core's approved list\n\nEach row is a behaviour of the lean core, the test that guards it, and the "

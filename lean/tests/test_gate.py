@@ -372,6 +372,45 @@ def test_a_scratch_pass_covers_only_its_own_commit(proj, env):
     assert remote_head(proj, env) == head(proj, env)
 
 
+def two_passes(proj, env):
+    """(A, B): A passes in the project, then B, another folder's commit, passes in a scratch copy."""
+    set_cfg(proj, env, work_branch="work")
+    commit(proj, env, "notes.txt", "x\n")
+    a = head(proj, env)
+    assert gate(proj, env, "--gate").returncode == 0
+    d = scratch(proj, env, a)
+    commit(d, env, "other.txt", "y\n")
+    assert gate(d, env, "--gate").returncode == 0
+    return a, head(d, env)
+
+
+def pass_book(proj, env, code):
+    """Run a line of Python on the project's book of passes, with the installed kit's own modules."""
+    fg = os.path.join(env["HOME"], ".foundationguard", "kit", "fg")
+    sh(proj, sys.executable, "-c", "import sys, os, json, time; sys.path.insert(0, %r)\nimport config as C, proof as P\n"
+       "cfg = C.load(); path = P._path(cfg, 'passes')\n%s" % (fg, code), env=env)
+
+
+def test_a_pass_counts_after_another_folder_passed(proj, env):
+    a, b = two_passes(proj, env)
+    assert a != b
+    p = gate(proj, env)                                   # the pre-push hook must agree, or git refuses the push
+    assert p.returncode == 0 and "already passed the gate" in p.stdout and "TESTS" not in p.stdout, p.stdout
+    assert remote_head(proj, env) == a
+
+
+def test_an_old_or_hand_written_pass_does_not_count(proj, env):
+    a, b = two_passes(proj, env)
+    pass_book(proj, env, "rows = P.read(cfg, 'passes'); os.remove(path)\n"
+              "[P.append(cfg, 'passes', dict(r, at=time.time() - 4 * 86400)) for r in rows]")
+    p = gate(proj, env, "--gate")
+    assert p.returncode == 0 and "TESTS passed" in p.stdout, p.stdout          # four days old and not the newest
+    commit(proj, env, "notes.txt", "z\n")
+    pass_book(proj, env, "open(path, 'a').write(json.dumps({'commit': %r, 'at': time.time()}) + chr(10))" % head(proj, env))
+    p = gate(proj, env, "--gate")
+    assert p.returncode == 0 and "TESTS passed" in p.stdout, p.stdout          # no stamp
+
+
 def test_a_scratch_gate_is_judged_on_what_the_upload_adds(proj, env):
     set_cfg(proj, env, work_branch="work")
     commit(proj, env, "notes.txt", "x\n", msg="secret-model-name")          # already on GitHub before the kit

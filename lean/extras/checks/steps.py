@@ -16,7 +16,7 @@ def passed(cfg):
     sys.path.insert(0, lean_fg)
     try:
         import gate as G, config as LC
-        return G.passed_commit(LC.load(cfg["_root"]))
+        return (G.passes(LC.load(cfg["_root"])) or [""])[-1]
     except Exception:
         return ""
     finally:
