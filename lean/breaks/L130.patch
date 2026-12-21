@@ -1,0 +1,11 @@
+--- a/fg/secretscan.py
++++ b/fg/secretscan.py
+@@ -121,7 +121,7 @@
+ def added_lines(root, rng):
+     """[(path, line)] every commit in the range (A..B) adds, and the whole range at once (what a merge itself changed). A
+     key taken out again in a later commit still goes up in the earlier one. A first upload (one commit, no range): all of it."""
+-    show = "-U0 --no-color --no-ext-diff --no-textconv --no-relative --inter-hunk-context=0 --src-prefix=a/ --dst-prefix=b/"
++    show = "-U0 --no-color --no-ext-diff --no-textconv --no-relative --inter-hunk-context=0"
+     out, path, left = [], "", 0
+     text = _git(root, "log", "-p", "--format=", *show.split(), rng)
+     for l in (text + "\n" + (_git(root, "diff", *show.split(), rng) if ".." in rng else "")).split("\n"):

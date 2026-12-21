@@ -24,6 +24,9 @@ REREVIEW = 'Outside re-review of the merged fixes, relayed by the owner 1 Dec 20
 REVIEW = 'Outside reviews 2 and 3 of the lean core, relayed by the owner 1 Dec 2026 ("3 critiques coming")'
 ADDONLY = 'The owner\'s card, 21 Dec 2026 ("Proof plus one standing line"): new test files land without the owner\'s paste'
 SCRATCH = 'The owner\'s card, 17 Dec 2026: a check passed on a scratch copy counts at upload ("Yes, change the kit")'
+STEPS = 'Owner, 21 Dec 2026 ("continuing any steps they can do"): the kit\'s open steps; '
+SCANW = STEPS + "seven ways past the secret scan, found by hand on a throwaway project"
+SIDEW = STEPS + "picking a side in a merge was a wrong stop twice in the first live week"
 STRICTW = 'Owner, 1 Dec 2026 ("ok that works"): the odd-spelling stops as an optional strict add-on for weaker models'
 
 # (id, behaviour, owner's words, test, file, old text, new text)
@@ -405,6 +408,33 @@ ROWS = [
      "extras/checks/assets.py",
      '    (lambda t: (t in FREE_STORE or any(w in t for w in FREE_STORE_PARTS)) and not BREAK("assets_free_store"), "FREE-STORE"),',
      '    (lambda t: False, "FREE-STORE"),'),
+    ("L126", "The secret scan reads every commit that goes up: a key taken out again in a later commit is stopped", SCANW,
+     "test_a_key_taken_out_in_a_later_commit_is_still_stopped", "fg/secretscan.py",
+     '    text = _git(root, "log", "-p", "--format=", *show.split(), rng)', '    text = ""'),
+    ("L127", "A first upload is scanned from its first commit", SCANW,
+     "test_a_first_upload_is_scanned_from_its_first_commit", "fg/secretscan.py",
+     'rng or default_range(cfg) or "HEAD"', 'rng or default_range(cfg) or "HEAD~1..HEAD"'),
+    ("L128", "The secret scan reads every folder and file name, one named fg too", SCANW,
+     "test_the_secret_scan_reads_every_folder_and_file_name", "fg/secretscan.py",
+     '        if path in ("secrets_allow.txt",) or', '        if path in ("secrets_allow.txt",) or path.startswith("fg/") or'),
+    ("L129", "The secret scan reads every added line whole, whatever it starts with or holds (a form feed, `++`)", SCANW,
+     "test_the_secret_scan_reads_every_added_line", "fg/secretscan.py",
+     'if ".." in rng else "")).split("\\n"):', 'if ".." in rng else "")).splitlines():'),
+    ("L130", "The user's own git diff settings don't hide a line from the secret scan", SCANW,
+     "test_the_secret_scan_ignores_the_users_diff_settings", "fg/secretscan.py",
+     ' --src-prefix=a/ --dst-prefix=b/"', '"'),
+    ("L131", "Changes the secret scan can't read stop the upload; they never count as clean", SCANW,
+     "test_a_range_the_secret_scan_cannot_read_stops", "fg/secretscan.py",
+     '    if p.returncode and a[0] in', '    if False and a[0] in'),
+    ("L132", "Picking a side of a merge conflict (--ours, --theirs) goes through while the file is as git left it", SIDEW,
+     "test_picking_a_side_of_an_untouched_conflict_goes_through", "fg/refuse.py",
+     "    return bool(changed)\n", "    return False\n"),
+    ("L133", "Picking a side over a conflict someone began to resolve, or over other changed files, is refused", SIDEW,
+     "test_picking_a_side_over_hand_work_is_refused", "fg/refuse.py",
+     "same(now.read_bytes()) != same(made):", "False:"),
+    ("L134", "Setup never writes over a settings file it can't read; it stops and says which", STEPS + "found while reading setup",
+     "test_setup_leaves_a_settings_file_it_cannot_read_alone", "fg/setup.py",
+     "    except ValueError:                                # never", "    except ValueError:\n        return {}\n    except KeyError:   # never"),
 ]
 
 HEADER = ("# The lean core's approved list\n\nEach row is a behaviour of the lean core, the test that guards it, and the "

@@ -23,8 +23,7 @@ def _secrets_stop(cfg, local_sha, remote_sha):
     if not cfg.get("secret_scan", True) or C.part(cfg, "secrets") == "off" or os.environ.get("FG_BREAK") == "secrets_prepush":
         return False
     root = cfg["_root"]
-    rng = SS.push_range(root, local_sha, remote_sha)
-    hits = SS.scan(root, SS.added_lines(root, rng) if rng else SS.tracked_lines(root))
+    hits = SS.scan(root, SS.added_lines(root, SS.push_range(root, local_sha, remote_sha) or local_sha))
     if not hits:
         return False
     print("FG pre-push: " + SS.report(hits))
@@ -54,11 +53,11 @@ def _one_ref(cfg, p, prot, passed):
     why = _ref_problem(local_sha, remote_ref, sorted(set(prot) | set(SW.protected(cfg, remote_sha))))
     if why:
         print(why); return 1
-    if _secrets_stop(cfg, local_sha, remote_sha):
-        return 1
     lost = _overwrites(cfg["_root"], local_sha, remote_sha)
     if lost:
         print(lost); return 1
+    if _secrets_stop(cfg, local_sha, remote_sha):
+        return 1
     if local_sha == passed:
         return 0
     mode = SW.push_mode(cfg, remote_sha)              # review 6: the strictest of this file, the accepted copy, the remote's

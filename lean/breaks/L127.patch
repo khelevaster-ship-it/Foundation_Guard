@@ -1,0 +1,11 @@
+--- a/fg/secretscan.py
++++ b/fg/secretscan.py
+@@ -185,7 +185,7 @@
+ 
+ def check(cfg, rng=None):
+     root = cfg["_root"]
+-    hits = scan(root, added_lines(root, rng or default_range(cfg) or "HEAD"))
++    hits = scan(root, added_lines(root, rng or default_range(cfg) or "HEAD~1..HEAD"))
+     return not hits, report(hits)
+ 
+ 

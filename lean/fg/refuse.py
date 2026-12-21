@@ -28,7 +28,7 @@ and GitHub's lock cover uploads whatever the spelling.
   Claude Code hook (PreToolUse): python <kit>/fg/refuse.py reads the hook's JSON on stdin; exit 2 with the reason
   on stderr refuses. By hand: python <kit>/fg/refuse.py --check "git reset --hard"
 """
-import json, os, re, shlex, subprocess, sys
+import json, os, pathlib, re, shlex, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(HERE)
@@ -292,6 +292,26 @@ def dirty(d, paths=()):
     return p.returncode != 0 or bool(p.stdout.strip())
 
 
+def picks_a_side(d, args, paths):
+    """True for --ours or --theirs when all that changed in these paths is merge conflicts exactly as git wrote them: both
+    sides are in commits, so nothing is lost. A conflict someone began to resolve by hand is work, and stays refused."""
+    if LATER[0] or not {"--ours", "--theirs"} & set(args):
+        return False
+    git = lambda *a: subprocess.run(["git", "-C", d, *a], capture_output=True, timeout=SUB_TIMEOUT).stdout
+    same = lambda b: re.sub(rb"(?m)^(<{7}|\|{7}|>{7}) .*$", rb"\1", b.replace(b"\r\n", b"\n"))
+    changed = git("status", "--porcelain", "-z", "--untracked-files=no", "--", *paths)
+    for x in filter(None, changed.split(b"\0")):
+        f, sides = os.fsdecode(x[3:]), []
+        with tempfile.TemporaryDirectory() as t:
+            for n in "213":                               # ours, the common start, theirs
+                sides.append(os.path.join(t, n))
+                pathlib.Path(sides[-1]).write_bytes(git("cat-file", "blob", ":%s:%s" % (n, f)))
+            made, now = git("merge-file", "-p", *sides), pathlib.Path(git_top(d) or d, f)
+        if x[:2] != b"UU" or not now.is_file() or same(now.read_bytes()) != same(made):
+            return False
+    return bool(changed)
+
+
 def git_args(w):
     """(subcommand, its arguments, the -c settings given before it) for a git command."""
     i, settings = 1, []
@@ -377,18 +397,14 @@ def judge_git(w, d, cfg):
         if any(a in ("-b", "-B", "--orphan", "-p", "--patch") for a in args):
             return None                               # a new branch keeps the changes; -p asks for each piece
         paths = paths_after_dashes(args) or [a for a in args if not a.startswith("-")]
-        if paths and dirty(d, paths):                 # git checkout HEAD a.txt: every word may be a file it writes over
+        if paths and dirty(d, paths) and not picks_a_side(d, args, paths):   # HEAD a.txt: every word may be a file
             return "checking out files over changed ones " + LOSE[3:]
         return None
     if sub == "restore":
         if ("--staged" in args or "S" in flags) and not ("--worktree" in args or "W" in flags):
             return None
-        paths = [a for a in args if not a.startswith("-")]
-        source = [i for i, a in enumerate(args) if a in ("-s", "--source")]
-        for i in source:
-            if i + 1 < len(args) and args[i + 1] in paths:
-                paths.remove(args[i + 1])
-        if paths and dirty(d, paths):
+        paths = [a for before, a in zip([""] + args, args) if a[:1] != "-" and before not in ("-s", "--source")]
+        if paths and dirty(d, paths) and not picks_a_side(d, args, paths):
             return "restoring files over changed ones " + LOSE[3:]
         return None
     if sub == "rm" and ("f" in flags or "--force" in args) and not ("--cached" in args or "n" in flags or "--dry-run" in args):
@@ -483,8 +499,7 @@ def written_paths(w, part):
 
 
 def drive_or_home(p):
-    p = norm(p)
-    p = p.rstrip("/") or "/"
+    p = norm(p).rstrip("/") or "/"
     return bool(re.match(r"^([a-z]:|/|/[a-z]|~|" + re.escape(norm("~")) + r")$", p, re.I))
 
 
@@ -496,8 +511,7 @@ ERASERS = {"rm", "del", "erase", "unlink", "shred", "rmdir", "rd", "remove-item"
 def whole_of(a, cwd):
     """The folder a delete argument empties: `*`, `./*`, `dir/*` and `dir/.*` empty their folder; $PWD is here."""
     a = HOME_NOW.sub("~", HERE_NOW.sub(lambda m: cwd.replace("\\", "/"), a.replace("\\", "/")))
-    a = re.sub(r"(^|/)(\.?\*(\.\*)?|\.\*)$", r"\1", a) or "."
-    return a
+    return re.sub(r"(^|/)(\.?\*(\.\*)?|\.\*)$", r"\1", a) or "."
 
 
 def judge_delete(w, cfg, cwd):
@@ -583,12 +597,10 @@ def runs(w):
             continue
         if not re.match(r"^\d?>>?\S", t):
             keep.append(t)
-    w = keep
-    if n == "git":
-        sub, args, _ = git_args(w)
-        if sub in ("log", "show", "diff", "grep", "status", "blame", "ls-files", "cat-file", "rev-parse", "branch"):
-            return ""
-    return " ".join(w)
+    if n == "git" and git_args(keep)[0] in ("log", "show", "diff", "grep", "status", "blame", "ls-files", "cat-file",
+                                            "rev-parse", "branch"):
+        return ""
+    return " ".join(keep)
 
 
 def judge_project(w, cfg):

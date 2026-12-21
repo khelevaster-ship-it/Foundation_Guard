@@ -1,0 +1,11 @@
+--- a/fg/secretscan.py
++++ b/fg/secretscan.py
+@@ -152,7 +152,7 @@
+ def scan(root, pairs):
+     rules = allow_rules(root); hits = []
+     for path, line in pairs:
+-        if path in ("secrets_allow.txt",) or len(line) > 4000: continue
++        if path in ("secrets_allow.txt",) or path.startswith("fg/") or len(line) > 4000: continue
+         r = find(line)
+         if r and not allowed(path, line, rules):
+             hits.append((path, r))

@@ -42,19 +42,21 @@ def kit_version(src):
     return p.stdout.strip() if p.returncode == 0 else "unversioned"
 
 
-def last_install():
+def read_json(p):
     try:
-        with open(RECORD, encoding="utf-8") as f:
+        with open(p, encoding="utf-8-sig") as f:
             return json.load(f)
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
+    except ValueError:                                # never written over: it is the owner's
+        raise SystemExit("FoundationGuard: %s can't be read as JSON and was left as it is; fix it, then run this again." % p)
 
 
 def install_copy():
     """Copy the kit to ~/.foundationguard/kit unless setup already runs from there."""
     if os.path.normcase(os.path.abspath(SOURCE)) == os.path.normcase(os.path.abspath(INSTALLED)):
-        return last_install().get("version", "?")
-    before = last_install()
+        return read_json(RECORD).get("version", "?")
+    before = read_json(RECORD)
     version = kit_version(SOURCE)
     if os.path.isdir(INSTALLED):
         old = INSTALLED + ".old"
@@ -89,11 +91,11 @@ def find_tests(root):
 
 
 def set_strict(root, on):
-    p, cfg = os.path.join(root, "foundationguard.json"), _cfg(root)
+    p = os.path.join(root, "foundationguard.json")
+    cfg = read_json(p)
     cfg["strict"] = on
     with open(p, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2)
-        f.write("\n")
+        f.write(json.dumps(cfg, indent=2) + "\n")
     say("the strict reader is %s." % ("on: each command line is also read the way it will run" if on else "off"))
 
 
@@ -103,8 +105,7 @@ def write_config(root):
         return
     cfg = {"gate_command": find_tests(root), "protected_branches": ["main", "master"], "refuse_off": ["history", "github"]}
     with open(p, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2)
-        f.write("\n")
+        f.write(json.dumps(cfg, indent=2) + "\n")
     say("wrote foundationguard.json" + ("" if cfg["gate_command"] else
                                         "; fill in gate_command (how your tests run) before the first upload") + ".")
 
@@ -118,14 +119,6 @@ def is_ours(cmd):
     return "/.foundationguard/kit/fg/" in c or bool(OLD_KIT.search(c))
 
 
-def _cfg(root):
-    try:
-        with open(os.path.join(root, "foundationguard.json"), encoding="utf-8-sig") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
 def upload_rules(cfg):
     """The AI tool's exact permissions: the kit's upload command and the owner's "upload_commands" (which may end in " *",
     no other wildcard or joiner). The gate and the refuse list still read every line; only the AI tool's prompt goes."""
@@ -136,11 +129,7 @@ def upload_rules(cfg):
 
 def claude_settings(root, remove=False, cfg=None):
     p = os.path.join(root, ".claude", "settings.json")
-    try:
-        with open(p, encoding="utf-8-sig") as f:
-            s = json.load(f)
-    except (OSError, ValueError):
-        s = {}
+    s = read_json(p)
     hooks = s.setdefault("hooks", {})
     replaced = 0
     for event in list(hooks):
@@ -166,8 +155,7 @@ def claude_settings(root, remove=False, cfg=None):
         s.pop("permissions")
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
-        json.dump(s, f, indent=2)
-        f.write("\n")
+        f.write(json.dumps(s, indent=2) + "\n")
     if replaced:
         say("took out %d hook(s) of the kit's older copy from .claude/settings.json." % replaced)
 
@@ -289,10 +277,11 @@ def github_lock(root, branches):
 
 
 def status():
-    rec = last_install()
+    rec = read_json(RECORD)
     when = rec.get("when")
     days = (datetime.datetime.now() - datetime.datetime.fromisoformat(when)).days if when else None
-    strict = bool(_cfg(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).get("strict"))
+    here = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    strict = bool(read_json(os.path.join(here, "foundationguard.json")).get("strict"))
     line = "FoundationGuard lean %s: the refuse list is on%s; upload with python %s." % (
         rec.get("version", "?"), " (strict)" if strict else "", os.path.join(INSTALLED, "fg", "gate.py").replace("\\", "/"))
     if days is not None:
@@ -310,7 +299,7 @@ def main(argv):
         return 1
     root = top.stdout.strip()
     if "--remove" in argv:
-        claude_settings(root, remove=True, cfg=_cfg(root))
+        claude_settings(root, remove=True, cfg=read_json(os.path.join(root, "foundationguard.json")))
         git_hook(root, remove=True)
         say("the kit's hooks are out of this project; its installed copy stays in %s." % INSTALLED)
         return 0

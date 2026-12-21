@@ -1,6 +1,6 @@
 --- a/fg/refuse.py
 +++ b/fg/refuse.py
-@@ -531,7 +531,7 @@
+@@ -545,7 +545,7 @@
  
  
  def owner_step(w, cwd):

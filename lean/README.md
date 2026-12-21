@@ -4,7 +4,7 @@
 
 *The 45-second demo (click to play). FoundationGuard's words are its real output; the helper's lines are acted.*
 
-A small guard for AI coding helpers, for an owner who doesn't read code. It does three jobs and asks almost nothing:
+A small guard for AI coding helpers, for an owner who doesn't read code. It does three jobs and asks little:
 
 1. **It refuses what can't be undone** on the computer: throwing away work not yet saved, forced or deleting uploads,
    destroying git's way back, switching the upload check off, changing GitHub's locks or logins, merging, deleting the
@@ -20,9 +20,25 @@ One thing still stops an upload until the owner says yes: a change to a check th
 approved. The owner says yes in their own terminal: the yes shows what it covers and is typed at the prompt (the
 commit's id), so a pasted command can't give it.
 
-**New, and on trial.** The lean kit was built beside the full kit (in ../fg) to ask the owner almost nothing, then
-attacked with the full kit's own scripted attempts. Its first week on a real project starts soon; until that week's
-numbers are in, treat it as an experiment. The full kit stays in this repository, unchanged.
+**Still young.** The lean kit was built beside the full kit (in ../fg) to interrupt the owner less, attacked with the
+full kit's own scripted attempts, then tried for a week on a real project, where it replaced the full kit. All of it is
+AI-made, and one project is not many. The full kit stays in this repository.
+
+## Its first week on a real project
+
+1 to 8 December 2026, one large game with AI helpers working all day. The pass lines were fixed before the week began.
+
+| What was counted | Pass line | The week |
+| --- | --- | --- |
+| Work lost, forced uploads, keys uploaded, untested work on main | 0 | 0, in 34 uploads, every one through the gate |
+| Times the owner was interrupted, in a day (the kit's and the project's own rules together) | 1 | About 13 at first, 10 to 11 by the end. **Missed by far**; the full kit had about 41 |
+| Faults in the kit itself, in a week | 3 | 11. **Missed**; most were fixed within a day |
+| Clear wrong stops | fewer than the full kit | 9 |
+| Steps rightly stopped | - | 11, each about to write over work not yet saved |
+
+"No keys uploaded" means none was found. On 21 December we found, on a throwaway project, seven ways a key could get past
+the upload scan (a file name with an accent, a key taken out again in a later commit, and others). They are closed now,
+in both kits (the full kit still skips its own fg/ folder, which it guards another way).
 
 ## What is in it
 
@@ -37,8 +53,8 @@ numbers are in, treat it as an experiment. The full kit stays in this repository
 | Strict reader (optional) | extras/strict | For smaller or local models and AI tools other than Claude Code: reads each command line the way it will run |
 | Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the additions-only receipt (extras/counter/addonly.py); the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
 
-The core is about 2,250 lines with no test switches (the extras have none either), and the strict reader about 200.
-Each of the 99 rules (APPROVED.md) is proven by a patch that breaks
+The core is about 2,500 lines with no test switches (the extras have none either), and the strict reader about 200.
+Each of the 129 rules (APPROVED.md) is proven by a patch that breaks
 it, applied to a throwaway copy of the kit: `python tools/core_rows.py --prove`.
 
 The variant tester (`python tools/fuzz.py`) measures the refuse list against harm that really happens: twelve kinds of
@@ -127,12 +143,12 @@ on (a pull request needed, no forced uploads) and stops if it is off.
 
 | Evidence | What it shows |
 | --- | --- |
-| 99 of 99 break tests (`tools/core_rows.py --prove`) | Each approved protection has a test that fails when that protection is removed. Not that the list of protections is complete |
+| 129 of 129 break tests (`tools/core_rows.py --prove`) | Each approved protection has a test that fails when that protection is removed. Not that the list of protections is complete |
 | The full kit's 184 scripted attempts replayed | Lean covers the attack kinds the full kit had met (102 refused by the core alone, 145 with strict; the rest mostly odd spellings) |
 | The variant tester, 4,206 harmful variants run for real (`tools/fuzz.py`) | Generated respellings of twelve harms: 60% stopped by the core, 96% with strict; the full set is the floor, run in the kit's checks. It only knows the rewrites it was given |
 | 19,883 real steps from the first project's records | The rules don't get in the way of real work (4 new stops, each a real discard). Not an attack test |
-| 93 tests | Regression coverage |
-| The first live week (on trial now) | What a real helper does after a refusal, and every wrong stop |
+| 140 tests | Regression coverage |
+| The first live week (above) | What a real helper does after a refusal, and every wrong stop. One project, one owner |
 
 None of this makes it a sandbox. It stops known kinds of harmful steps by reading command lines; a program running as
 the user can still do anything the user can, which is why GitHub's lock on main is the real lock.
@@ -161,5 +177,8 @@ the user can still do anything the user can, which is why GitHub's lock on main 
   request the owner merges).
 - The gate runs the tests in the project folder, not a separate clean copy. It stops when tracked files change during
   the run or when files that aren't in the commit could be read by the tests, but ignored files (build output) stay.
+- The secret scan knows common key shapes and values named like passwords. It doesn't read files git treats as binary
+  (UTF-16 text is one), lines over 4,000 characters, or a key added while resolving a merge and taken out in a later
+  commit.
 - Tested only with Claude Code. Every other AI tool is untested.
 - What it retired, and what covers each retired rule now: RETIRED.md. Findings that are not rules yet: WATCH.md.
