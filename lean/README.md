@@ -35,7 +35,7 @@ numbers are in, treat it as an experiment. The full kit stays in this repository
 | The note | fg/note.py | The summary at upload, the daily list, the merge note |
 | Setup | fg/setup.py, fg/config.py | The owner's install, the hooks, the one status line |
 | Strict reader (optional) | extras/strict | For smaller or local models and AI tools other than Claude Code: reads each command line the way it will run |
-| Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
+| Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the additions-only receipt (extras/counter/addonly.py); the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
 
 The core is about 2,250 lines with no test switches (the extras have none either), and the strict reader about 200.
 Each of the 99 rules (APPROVED.md) is proven by a patch that breaks
@@ -72,6 +72,21 @@ detached commit or another branch): `gate.py --gate` there checks only and recor
 stands on that exact commit, the upload says it already passed and doesn't run the tests again; any other commit runs
 the whole gate. The scratch run is judged on what the work branch's upload would add. Uploads still go only from the
 work branch, and forced, tag and no-verify runs, protected branches and uncommitted changes are refused there too.
+
+## Additions-only receipt (optional)
+
+A project that has the owner land every change to its guarded files by hand can let new test files through instead.
+The owner lists where they may land in foundationguard.json, `"additions_only": {"paths": ["tests/**"]}`, and
+`python ~/.foundationguard/kit/extras/counter/addonly.py --base <commit>` judges the commits from there to HEAD on the
+diff itself, with the settings as they were at that commit. A new file there whose name marks it as a test, that holds a
+test and whose top-level lines can't change what the other tests see, passes. Any other change to a guarded file is
+refused: a changed, deleted or renamed one, one outside those folders, and any change to the approved list, owner_only
+files, the kit's settings or the test runner's settings, even a pure addition. Two switches widen it, both off unless
+the owner turns them on: `"ledgers": [<ledger files>]` (rows only added to the ledger files named there) and `"inserts": true` (new tests inserted
+into a test file there; any removed or changed line, an early return, a skip, a top-level line or an old test's name is
+still refused). When everything passes it writes a stamped receipt for that exact range
+(`.git/foundationguard/proof/additions.jsonl`), and `addonly.py --verify <commit>` says whether a receipt ends at exactly
+that commit. The project's own rules decide what a receipt lets a helper do; the gate still runs every test.
 
 ## Strict, for weaker models and other AI tools
 

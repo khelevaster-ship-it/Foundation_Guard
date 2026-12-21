@@ -1,0 +1,11 @@
+--- a/extras/counter/addonly.py
++++ b/extras/counter/addonly.py
+@@ -83,7 +83,7 @@
+         LG.kind_of(cfg, path)
+     if not ledger and not P.matches(path, opt.get("paths") or []):
+         return "it is a guarded file outside the folders listed in additions_only"
+-    if status == "M" and not ledger and opt.get("inserts") is not True:
++    if False:
+         return "it changes a file that was there; only new test files pass"
+     old = "" if status == "A" else _text(root, base, path)
+     new = _text(root, head, path)

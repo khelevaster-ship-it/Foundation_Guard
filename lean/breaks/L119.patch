@@ -1,0 +1,11 @@
+--- a/extras/counter/addonly.py
++++ b/extras/counter/addonly.py
+@@ -95,7 +95,7 @@
+         return "its name doesn't mark it as a test file (like FooTests.cpp or test_foo.py)"
+     if old.strip() and not only_inserts(old, new):
+         return "it removes or changes lines of a test file that were there"
+-    return AD.only_adds(path, old, new, cfg)
++    return None
+ 
+ 
+ def changed(root, base, head):

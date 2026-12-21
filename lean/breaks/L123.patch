@@ -1,0 +1,11 @@
+--- a/extras/counter/addonly.py
++++ b/extras/counter/addonly.py
+@@ -122,7 +122,7 @@
+ 
+ def verify(root, commit):
+     PR, cfg = _book(root)
+-    good = [r for r in PR.read(cfg, "additions") if not r.get("_bad") and r.get("head") == commit]
++    good = [r for r in PR.read(cfg, "additions") if not r.get("_bad")]
+     if not good:
+         print(SAY + "no stamped receipt ends at %s: it needs the owner." % commit[:10])
+         return 1
