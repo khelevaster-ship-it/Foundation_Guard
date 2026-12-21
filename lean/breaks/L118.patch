@@ -1,6 +1,6 @@
 --- a/extras/counter/addonly.py
 +++ b/extras/counter/addonly.py
-@@ -75,7 +75,7 @@
+@@ -76,7 +76,7 @@
          return "it is the owner's own file (the approved list, the kit or its settings, or listed in owner_only)"
      if not (P.matches(path, C.guard_globs(cfg)) or AD.is_test_file(path, cfg)):
          return None
@@ -8,4 +8,4 @@
 +    if False:
          return "a guarded file is %s" % {"D": "deleted", "T": "changed in kind (a link or a folder)"}.get(status[:1],
                                                                                                         "renamed or copied")
-     ledger = status == "M" and opt.get("ledgers") is True and LG.kind_of(cfg, path)
+     ledger = status == "M" and P.matches(path, [g for g in opt.get("ledgers") or [] if isinstance(g, str)]) and \

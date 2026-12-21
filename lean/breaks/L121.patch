@@ -1,6 +1,6 @@
 --- a/extras/counter/addonly.py
 +++ b/extras/counter/addonly.py
-@@ -166,7 +166,7 @@
+@@ -168,7 +168,7 @@
          print("\n".join("  - %s: %s" % (f, why) for f, why in bad))
          return 1
      guarded = [f for s, f in files if P.matches(f, C.guard_globs(cfg)) or AD.is_test_file(f, cfg)]

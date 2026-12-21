@@ -1,9 +1,9 @@
 --- a/extras/counter/addonly.py
 +++ b/extras/counter/addonly.py
-@@ -79,7 +79,7 @@
-         return "a guarded file is %s" % {"D": "deleted", "T": "changed in kind (a link or a folder)"}.get(status[:1],
+@@ -81,7 +81,7 @@
                                                                                                         "renamed or copied")
-     ledger = status == "M" and opt.get("ledgers") is True and LG.kind_of(cfg, path)
+     ledger = status == "M" and P.matches(path, [g for g in opt.get("ledgers") or [] if isinstance(g, str)]) and \
+         LG.kind_of(cfg, path)
 -    if not ledger and not P.matches(path, opt.get("paths") or []):
 +    if False:
          return "it is a guarded file outside the folders listed in additions_only"

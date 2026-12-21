@@ -125,7 +125,13 @@ def test_ledger_rows_need_the_switch(proj):
     p = change(proj, rows)
     assert p.returncode == 1 and "outside the folders listed" in p.stdout, p.stdout + p.stderr
     proj[2]("reset", "-q", "--hard", "HEAD~1")
-    opts(proj, ledgers=True)
+    opts(proj, ledgers=True)                              # not a list of files: still nothing
+    assert change(proj, rows).returncode == 1
+    proj[2]("reset", "-q", "--hard", "HEAD~1")
+    opts(proj, ledgers=["Docs/OTHER.md"])                 # another ledger named: this one still refused
+    assert change(proj, rows).returncode == 1
+    proj[2]("reset", "-q", "--hard", "HEAD~1")
+    opts(proj, ledgers=["Docs/TEST_PROOFS.md"])
     p = change(proj, rows)
     assert p.returncode == 0, p.stdout + p.stderr
 
@@ -175,7 +181,7 @@ SNEAKS = {
 
 @pytest.mark.parametrize("what", sorted(SNEAKS))
 def test_a_loosening_dressed_as_an_addition_is_refused_and_stamps_nothing(proj, what):
-    opts(proj, inserts=True, ledgers=True)                # the widest settings: still refused
+    opts(proj, inserts=True, ledgers=["Docs/TEST_PROOFS.md"])                # the widest settings: still refused
     p = change(proj, SNEAKS[what])
     assert p.returncode == 1 and "NOT ADDITIONS ONLY" in p.stdout, what + ":\n" + p.stdout + p.stderr
     assert receipts(proj) == []

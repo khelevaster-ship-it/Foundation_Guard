@@ -1,6 +1,6 @@
 --- a/extras/counter/addonly.py
 +++ b/extras/counter/addonly.py
-@@ -71,7 +71,7 @@
+@@ -72,7 +72,7 @@
      """None when this file's change may land without the owner's hand; else the plain reason."""
      import ledgers as LG
      opt = cfg.get("additions_only") or {}

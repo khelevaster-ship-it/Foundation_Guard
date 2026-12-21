@@ -82,7 +82,7 @@ diff itself, with the settings as they were at that commit. A new file there who
 test and whose top-level lines can't change what the other tests see, passes. Any other change to a guarded file is
 refused: a changed, deleted or renamed one, one outside those folders, and any change to the approved list, owner_only
 files, the kit's settings or the test runner's settings, even a pure addition. Two switches widen it, both off unless
-the owner turns them on: `"ledgers": true` (rows only added to a listed ledger) and `"inserts": true` (new tests inserted
+the owner turns them on: `"ledgers": [<ledger files>]` (rows only added to the ledger files named there) and `"inserts": true` (new tests inserted
 into a test file there; any removed or changed line, an early return, a skip, a top-level line or an old test's name is
 still refused). When everything passes it writes a stamped receipt for that exact range
 (`.git/foundationguard/proof/additions.jsonl`), and `addonly.py --verify <commit>` says whether a receipt ends at exactly

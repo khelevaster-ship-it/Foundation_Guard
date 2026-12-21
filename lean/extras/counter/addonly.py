@@ -13,7 +13,8 @@ range, which the project's own rules can let stand in for the owner's hand.
 
 Settings (foundationguard.json), all the owner's:
   "additions_only": {"paths": ["tests/**"],   the folders where a new test file may land this way (required)
-                     "ledgers": false,        also pass rows only added to a listed ledger, counts moved by just those
+                     "ledgers": [],           ledger files (also in "ledgers") whose rows only added may pass, counts
+                                              moved by just those; only the files named here, never a whole kind
                      "inserts": false}        also pass new tests inserted into a test file there (no line removed or
                                               changed, and the add-only reader finds nothing)
 What passes: a new file (git's status A) in those folders whose name marks it as a test, that holds a test, and whose
@@ -78,7 +79,8 @@ def judge_file(cfg, root, base, head, status, path):
     if status not in ("A", "M"):
         return "a guarded file is %s" % {"D": "deleted", "T": "changed in kind (a link or a folder)"}.get(status[:1],
                                                                                                        "renamed or copied")
-    ledger = status == "M" and opt.get("ledgers") is True and LG.kind_of(cfg, path)
+    ledger = status == "M" and P.matches(path, [g for g in opt.get("ledgers") or [] if isinstance(g, str)]) and \
+        LG.kind_of(cfg, path)
     if not ledger and not P.matches(path, opt.get("paths") or []):
         return "it is a guarded file outside the folders listed in additions_only"
     if status == "M" and not ledger and opt.get("inserts") is not True:

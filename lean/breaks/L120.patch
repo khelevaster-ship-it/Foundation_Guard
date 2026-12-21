@@ -1,6 +1,6 @@
 --- a/extras/counter/addonly.py
 +++ b/extras/counter/addonly.py
-@@ -91,7 +91,7 @@
+@@ -93,7 +93,7 @@
          return LG.judge(cfg, path, old, new) or None
      if not AD.is_test_file(path, cfg):
          return "its name doesn't mark it as a test file (like FooTests.cpp or test_foo.py)"
