@@ -48,7 +48,7 @@ def one_ref(cfg, line, passed):
     local_ref, local_sha, remote_ref, remote_sha = line[:4]
     why = ref_problem(cfg, local_sha, remote_ref) or overwrites(cfg["_root"], local_sha, remote_sha) or \
         secrets_problem(cfg, local_sha, remote_sha)
-    if not why and local_sha != passed:
+    if not why and local_sha not in passed:
         why = "%s is not the commit that passed the gate. Upload with `python fg/gate.py`." % local_sha[:10]
     if why:
         print(SAY + why)
@@ -58,7 +58,7 @@ def one_ref(cfg, line, passed):
 
 def main():
     cfg = C.load()
-    passed = G.passed_commit(cfg)
+    passed = G.passes(cfg)
     for line in (l.split() for l in sys.stdin):
         if len(line) >= 4 and one_ref(cfg, line, passed):
             return 1

@@ -1,0 +1,11 @@
+--- a/fg/gate.py
++++ b/fg/gate.py
+@@ -224,7 +224,7 @@
+     """The commits the gate passed, newest last, from the stamped book (a line written by hand isn't trusted): the last one,
+     and any of the past three days, so two folders that share the book don't undo each other's pass."""
+     good = [r for r in P.read(cfg, "passes") if not r.get("_bad") and r.get("commit")]
+-    return [r["commit"] for r in good if r is good[-1] or time.time() - r["at"] < 3 * 86400]
++    return [r["commit"] for r in good[-1:] if r is good[-1] or time.time() - r["at"] < 3 * 86400]
+ 
+ 
+ def gate_once(cfg, h):

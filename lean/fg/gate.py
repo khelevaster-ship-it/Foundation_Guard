@@ -220,15 +220,16 @@ def checks(cfg):
     return True, "\n".join(report), n
 
 
-def passed_commit(cfg):
-    """The last commit the gate passed, from the stamped book (a line written by hand isn't trusted)."""
+def passes(cfg):
+    """The commits the gate passed, newest last, from the stamped book (a line written by hand isn't trusted): the last one,
+    and any of the past three days, so two folders that share the book don't undo each other's pass."""
     good = [r for r in P.read(cfg, "passes") if not r.get("_bad") and r.get("commit")]
-    return good[-1]["commit"] if good else ""
+    return [r["commit"] for r in good if r is good[-1] or time.time() - r["at"] < 3 * 86400]
 
 
 def gate_once(cfg, h):
     """0 when this exact commit has passed (now or before), 1 when it is stopped."""
-    if passed_commit(cfg) == h:
+    if h in passes(cfg):
         print(SAY + "%s already passed the gate." % h[:10])
         return 0
     rid = P.started(cfg, P.GATE)

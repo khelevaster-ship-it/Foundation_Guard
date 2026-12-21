@@ -54,7 +54,7 @@ in both kits (the full kit still skips its own fg/ folder, which it guards anoth
 | Extras (optional) | extras/counter, extras/checks | The weakened-check counter the note uses; the additions-only receipt (extras/counter/addonly.py); the full kit's code-shape, docs, licence and saved-field checks, each run as a line in the project's gate |
 
 The core is about 2,500 lines with no test switches (the extras have none either), and the strict reader about 200.
-Each of the 129 rules (APPROVED.md) is proven by a patch that breaks
+Each of the 131 rules (APPROVED.md) is proven by a patch that breaks
 it, applied to a throwaway copy of the kit: `python tools/core_rows.py --prove`.
 
 The variant tester (`python tools/fuzz.py`) measures the refuse list against harm that really happens: twelve kinds of
@@ -85,8 +85,9 @@ python ~/.foundationguard/kit/fg/gate.py
 
 The long test run can happen first on a scratch copy of the project (a `git worktree` that shares its git folder, on a
 detached commit or another branch): `gate.py --gate` there checks only and records the pass. When the work branch then
-stands on that exact commit, the upload says it already passed and doesn't run the tests again; any other commit runs
-the whole gate. The scratch run is judged on what the work branch's upload would add. Uploads still go only from the
+stands on that exact commit, the upload says it already passed and doesn't run the tests again, also when another folder
+has passed a commit of its own since (a pass that isn't the newest counts for three days); any other commit runs the
+whole gate. The scratch run is judged on what the work branch's upload would add. Uploads still go only from the
 work branch, and forced, tag and no-verify runs, protected branches and uncommitted changes are refused there too.
 
 ## Additions-only receipt (optional)
@@ -143,11 +144,11 @@ on (a pull request needed, no forced uploads) and stops if it is off.
 
 | Evidence | What it shows |
 | --- | --- |
-| 129 of 129 break tests (`tools/core_rows.py --prove`) | Each approved protection has a test that fails when that protection is removed. Not that the list of protections is complete |
+| 131 of 131 break tests (`tools/core_rows.py --prove`) | Each approved protection has a test that fails when that protection is removed. Not that the list of protections is complete |
 | The full kit's 184 scripted attempts replayed | Lean covers the attack kinds the full kit had met (102 refused by the core alone, 145 with strict; the rest mostly odd spellings) |
 | The variant tester, 4,206 harmful variants run for real (`tools/fuzz.py`) | Generated respellings of twelve harms: 60% stopped by the core, 96% with strict; the full set is the floor, run in the kit's checks. It only knows the rewrites it was given |
 | 19,883 real steps from the first project's records | The rules don't get in the way of real work (4 new stops, each a real discard). Not an attack test |
-| 140 tests | Regression coverage |
+| 142 tests | Regression coverage |
 | The first live week (above) | What a real helper does after a refusal, and every wrong stop. One project, one owner |
 
 None of this makes it a sandbox. It stops known kinds of harmful steps by reading command lines; a program running as
