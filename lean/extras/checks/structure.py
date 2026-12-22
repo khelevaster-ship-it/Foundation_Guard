@@ -905,6 +905,8 @@ def write_baseline(cfg, s, fl, cl, fn, reason, ratchet):
     return len(of), len(oc)
 
 def word_rename(text, old, new):
+    if old not in text:                                # most lines: the shrink rule asks this of every line it compares
+        return text
     return re.sub(r"(?<![A-Za-z0-9_])" + re.escape(old) + r"(?![A-Za-z0-9_])", new, text)
 
 

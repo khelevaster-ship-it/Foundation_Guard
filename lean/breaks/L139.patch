@@ -1,0 +1,11 @@
+--- a/extras/checks/shrink.py
++++ b/extras/checks/shrink.py
+@@ -89,7 +89,7 @@
+     def _read(self, spec):
+         """The text of <commit>:<path>, or None when there is no such file. One git process answers every read (a process a
+         file took 0.13 s on the build PC); whatever it doesn't answer plainly is asked of `git show`, as before."""
+-        if not re.search(r"[\r\n]", spec):
++        if False:
+             if self.cat is None:
+                 self.cat = subprocess.Popen(["git", "cat-file", "--batch"], cwd=self.root, stdin=subprocess.PIPE,
+                                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)

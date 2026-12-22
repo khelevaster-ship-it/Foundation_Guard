@@ -1,0 +1,11 @@
+--- a/extras/checks/shrink.py
++++ b/extras/checks/shrink.py
+@@ -268,7 +268,7 @@
+ 
+ def _view_dup(repo, rev, name, s):
+     a, b = name.split(" <-> ")
+-    per = {q: D.code_lines(repo.lines(rev, q) or [], _ext(q), ST.strip_code) for q in sorted({a, b})}   # as measured
++    per = {q: D.code_lines(repo.lines(rev, q) or [], _ext(q), ST.strip_code) for q in {a, b}}   # as measured
+     for d in D.duplicates(per, s["min_duplicate_lines"]):
+         if ST.dup_key(d) == name:
+             code = [c for q, x, y in ((d[0], d[1], d[2]), (d[3], d[4], d[5])) for k, c in per[q] if x <= k <= y]

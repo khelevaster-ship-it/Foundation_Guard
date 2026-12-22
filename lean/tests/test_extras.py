@@ -1,6 +1,6 @@
 """The extras' checks as the lean kit runs them (from its installed copy, beside a project that may still hold the
 full kit's old copy)."""
-import json, os, sys
+import json, os, subprocess, sys
 
 LEAN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(LEAN, "extras", "checks"))
@@ -419,3 +419,128 @@ def test_a_proof_counts_only_a_check_that_ran_and_failed(tmp_path):
     assert run("a", "def test_a():\n    assert 1 == 2\n")                                   # its own check failed
     assert not run("b", "import no_such_module\n\ndef test_b():\n    assert 1 == 2\n")   # never collected
     assert not run("c", "def test_c():\n    open('/no/such/file')\n")                    # crashed before any check
+
+
+# ---------- the shrink rule's kept results ----------
+
+def shrink_project(tmp_path, files, **sized):
+    """A project with the shrink rule on, one commit after its size list: (folder, git, run the size check)."""
+    st = os.path.join(LEAN, "extras", "checks", "structure.py")
+    d = tmp_path / "p"
+    d.mkdir()
+    g = lambda *a: subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+    run = lambda *a, **env: subprocess.run([sys.executable, st, *a], cwd=d, capture_output=True, text=True, encoding="utf-8",
+                                           env=dict(os.environ, **env))
+    g("init", "-q", "-b", "work"); g("config", "user.email", "t@example.invalid"); g("config", "user.name", "t")
+    g("config", "core.autocrlf", "false")
+    cfg = {"gate_command": "true", "structure": dict({"include": ["**/*.cpp"], "max_file_lines": 10**6, "base_ref": "none",
+           "max_class_lines": 10**6, "max_function_lines": 10**6, "min_duplicate_lines": 10**6}, **sized)}
+    put(d, "foundationguard.json", json.dumps(cfg))
+    for name, text in files.items():
+        put(d, name, text)
+    put(d, "docs/maps/all.md", "".join("Piece: %s\n" % p for p in ("class K", "file A.cpp")) + "Owed-by: CUT\nGoes-to: src/new/**\n")
+    g("add", "-A"); g("commit", "-qm", "files")
+    assert run("--baseline", "listed").returncode == 0
+    g("add", "-A"); g("commit", "-qm", "listed")
+    cfg["structure"]["shrink"] = {"on": True, "since": g("rev-parse", "HEAD").stdout.decode().strip()}
+    put(d, "foundationguard.json", json.dumps(cfg)); g("add", "-A"); g("commit", "-qm", "on")
+    return d, g, run
+
+
+def put(d, name, text):
+    os.makedirs(os.path.dirname(os.path.join(str(d), name)), exist_ok=True)
+    with open(os.path.join(str(d), name), "wb") as f:
+        f.write(text.encode("utf-8"))
+
+
+def fresh(d, run):
+    """The size check's answer with nothing kept from earlier runs."""
+    for f in ("shrink_cache.json", "shrink_owed.json"):
+        p = d / ".git" / "foundationguard" / f
+        if p.exists():
+            p.unlink()
+    return run().stdout
+
+
+def klass(name, n):
+    return "class %s\n{\n%s};\n" % (name, "".join("  int %s%d;\n" % (name.lower(), i) for i in range(n)))
+
+
+def test_a_kept_result_goes_stale_when_its_class_moves(tmp_path):
+    d, g, run = shrink_project(tmp_path, {"K.cpp": klass("K", 100), "Z.cpp": klass("Z", 5)}, max_class_lines=50)
+    put(d, "K.cpp", klass("K", 100).replace("k5;", "k5x;")); g("commit", "-qam", "work\n\nItem: T1")
+    p = run().stdout
+    assert "OWED by T1's close: class K" in p, p
+    g("mv", "K.cpp", "src_K.cpp"); g("commit", "-qm", "K moves\n\nItem: T2")     # the kept result read K.cpp
+    p = run().stdout
+    assert p == fresh(d, run), "the kept results gave another answer than a fresh reading"
+    put(d, "K.cpp", "class K::Inner\n{\n  int a;\n};\n"); g("add", "-A"); g("commit", "-qm", "a part of K at the old place")
+    p = run().stdout
+    assert p == fresh(d, run), "the kept results gave another answer than a fresh reading"
+
+
+def test_a_class_nobody_lists_keeps_the_kept_results(tmp_path):
+    d, g, run = shrink_project(tmp_path, {"K.cpp": klass("K", 100)}, max_class_lines=50)
+    for i in range(3):
+        put(d, "K.cpp", klass("K", 100).replace("k5;", "k5_%d;" % i)); g("commit", "-qam", "work\n\nItem: T1")
+    assert "OWED by T1's close: class K" in run().stdout
+    kept = d / ".git" / "foundationguard" / "shrink_cache.json"
+    c = json.loads(kept.read_text())
+    for ev in c["events"].values():
+        ev["planted"] = True
+    kept.write_text(json.dumps(c))
+    put(d, "New.cpp", klass("Fresh", 5)); g("add", "-A"); g("commit", "-qm", "a new class")
+    assert "OWED by T1's close: class K" in run().stdout
+    evs = json.loads(kept.read_text())["events"].values()
+    assert [bool(e.get("planted")) for e in evs] == [True] * (len(evs) - 1) + [False], "earlier commits were read again"
+
+
+def test_one_git_process_reads_every_file_of_the_history(tmp_path):
+    code = lambda n: "".join("int a%d = %d;\n" % (i, i) for i in range(n))
+    d, g, run = shrink_project(tmp_path, {"A.cpp": code(100)}, max_file_lines=50)
+    for i in range(12):
+        put(d, "A.cpp", code(100) + "int b = %d;\n" % i); g("commit", "-qam", "work\n\nItem: T1")
+    fresh(d, run)
+    log = tmp_path / "trace"
+    for f in ("shrink_cache.json", "shrink_owed.json"):
+        (d / ".git" / "foundationguard" / f).unlink()
+    p = run(GIT_TRACE=str(log))
+    assert "OWED by T1's close: file A.cpp" in p.stdout, p.stdout + p.stderr
+    calls = [l.split("built-in: ")[1] for l in log.read_text().splitlines() if "built-in: " in l]
+    assert calls.count("git cat-file --batch") == 1, calls
+    assert not [c for c in calls if c.startswith(("git show", "git diff"))], calls     # none for a file or a commit
+
+
+def test_the_reading_process_answers_as_git_show_did(tmp_path):
+    d, g, run = shrink_project(tmp_path, {"A.cpp": "int a;\n"})
+    names = {"crlf.cpp": "int a;\r\nint b;\r\n", "cr.cpp": "a\rb\n", "no_end.cpp": "int a;", "empty.cpp": "", "ff.cpp": "a\fb\u2028c\n",
+             "cl\u00e9.cpp": "int \u00e9;\n", "a b/c d.cpp": "int d;\n", "missing.cpp missing": "x\n"}
+    for n, t in names.items():
+        put(d, n, t)
+    with open(str(d / "bad.cpp"), "wb") as f:
+        f.write(b"int \xff\xfe;\n\x00\n")
+    g("add", "-A"); g("commit", "-qm", "odd files")
+    code = ("import sys, json; sys.path.insert(0, %r); import shrink as SH, structure as ST\n"
+            "r = SH.Repo(%r, {}); out = []\n"
+            "for n in json.loads(sys.argv[1]):\n"
+            "    p = ST.git('show', 'HEAD:' + n, cwd=%r); was = p.stdout.split('\\n') if p.returncode == 0 else None\n"
+            "    out.append([n, r.lines('HEAD', n) == was, was is None])\n"
+            "r.close(); print(json.dumps(out))" % (os.path.join(LEAN, "extras", "checks"), str(d), str(d)))
+    ask = list(names) + ["bad.cpp", "not there.cpp", "a b", "crlf.cpp\nx", "A.cpp"]
+    p = subprocess.run([sys.executable, "-c", code, json.dumps(ask)], capture_output=True, text=True)
+    got = json.loads(p.stdout or "[]")
+    assert [n for n, same, _ in got if same] == ask, p.stdout + p.stderr
+    assert [n for n, _, none in got if none] == ["not there.cpp", "crlf.cpp\nx"], got
+
+
+def test_a_repeated_block_is_found_whatever_order_its_files_come_in(tmp_path):
+    """One commit of the first project gave two answers, run by run: the two files were read in a set's order, and the
+    block is recorded under the first name in the alphabet."""
+    block = "".join("  Move(%s);\n" % ", ".join(["x"] * (i + 1)) for i in range(12))
+    d, g, run = shrink_project(tmp_path, {"A.cpp": "void F()\n{\n" + block + "}\n", "B.cpp": "void G()\n{\n" + block + "}\n"})
+    code = ("import sys; sys.path.insert(0, %r); import shrink as SH, structure as ST\n"
+            "s = dict(ST.DEFAULTS, min_duplicate_lines=8); r = SH.Repo(%r, s)\n"
+            "print(SH._view_dup(r, 'HEAD', 'A.cpp <-> B.cpp', s)['present'])" % (os.path.join(LEAN, "extras", "checks"), str(d)))
+    got = [subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                          env=dict(os.environ, PYTHONHASHSEED=str(i))).stdout.strip() for i in range(10)]
+    assert got == ["True"] * 10, got

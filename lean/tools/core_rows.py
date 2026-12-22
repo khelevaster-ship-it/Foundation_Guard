@@ -26,6 +26,7 @@ ADDONLY = 'The owner\'s card, 21 Dec 2026 ("Proof plus one standing line"): new 
 SCRATCH = 'The owner\'s card, 17 Dec 2026: a check passed on a scratch copy counts at upload ("Yes, change the kit")'
 STEPS = 'Owner, 21 Dec 2026 ("continuing any steps they can do"): the kit\'s open steps; '
 LANES = 'The build PC\'s two work folders, 21 Dec 2026: a pass in one made the other\'s whole test run start again (30 min)'
+SPEED = 'The build PC, 21 Dec 2026: the shrink rule took 14 to 17 minutes of nearly every upload'
 SCANW = STEPS + "seven ways past the secret scan, found by hand on a throwaway project"
 SIDEW = STEPS + "picking a side in a merge was a wrong stop twice in the first live week"
 STRICTW = 'Owner, 1 Dec 2026 ("ok that works"): the odd-spelling stops as an optional strict add-on for weaker models'
@@ -442,6 +443,21 @@ ROWS = [
     ("L136", "A pass that is neither the newest nor from the past three days, or was written by hand, doesn't count", LANES,
      "test_an_old_or_hand_written_pass_does_not_count", "fg/gate.py",
      "if r is good[-1] or time.time() - r[\"at\"] < 3 * 86400]", "]"),
+    ("L137", "A commit's kept shrink result is read again when a class it asked about is in other files than then", SPEED,
+     "test_a_kept_result_goes_stale_when_its_class_moves", "extras/checks/shrink.py",
+     '    return "asked" in ev and all(', '    return "asked" in ev or all('),
+    ("L138", "A new class nobody lists leaves the kept shrink results standing", SPEED,
+     "test_a_class_nobody_lists_keeps_the_kept_results", "extras/checks/shrink.py",
+     "json.dumps(ctx.words)", "json.dumps([ctx.class_files, ctx.words], sort_keys=True)"),
+    ("L139", "One git process reads every file of the history the shrink rule looks at", SPEED,
+     "test_one_git_process_reads_every_file_of_the_history", "extras/checks/shrink.py",
+     '        if not re.search(r"[\\r\\n]", spec):', "        if False:"),
+    ("L140", "That process gives the text `git show` gives: line endings, odd names, unreadable bytes, no such file", SPEED,
+     "test_the_reading_process_answers_as_git_show_did", "extras/checks/shrink.py",
+     '.replace("\\r\\n", "\\n").replace("\\r", "\\n")', ""),
+    ("L141", "A repeated block gets one answer, whatever order its two files are read in", SPEED,
+     "test_a_repeated_block_is_found_whatever_order_its_files_come_in", "extras/checks/shrink.py",
+     "for q in sorted({a, b})}", "for q in {a, b}}"),
 ]
 
 HEADER = ("# The lean core's approved list\n\nEach row is a behaviour of the lean core, the test that guards it, and the "

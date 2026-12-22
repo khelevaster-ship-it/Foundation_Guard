@@ -1,0 +1,11 @@
+--- a/extras/checks/shrink.py
++++ b/extras/checks/shrink.py
+@@ -457,7 +457,7 @@
+ 
+ def still_true(ctx, ev):
+     """A kept result stands while every class it asked about is in the same files as then (or in none, as then)."""
+-    return "asked" in ev and all(ctx.class_files.get(k) == v for k, v in ev["asked"].items())
++    return "asked" in ev or all(ctx.class_files.get(k) == v for k, v in ev["asked"].items())
+ 
+ 
+ # ---------- the books ----------

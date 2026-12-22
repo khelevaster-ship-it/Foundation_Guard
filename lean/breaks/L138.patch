@@ -1,0 +1,11 @@
+--- a/extras/checks/shrink.py
++++ b/extras/checks/shrink.py
+@@ -693,7 +693,7 @@
+     h = hashlib.sha1(ST._kit_print(ctx.s, ctx.cfg).encode())
+     with open(__file__, "rb") as f:
+         h.update(f.read())
+-    h.update(json.dumps(ctx.words).encode())
++    h.update(json.dumps([ctx.class_files, ctx.words], sort_keys=True).encode())
+     return h.hexdigest()
+ 
+ 

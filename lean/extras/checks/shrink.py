@@ -51,7 +51,7 @@ Config (foundationguard.json, "structure" -> "shrink"):
   python fg/structure.py --shrink                       the report and the books
   python fg/structure.py --shrink --add PATH "why"      list a file at the line limit, so a fix has room (logged)
 """
-import collections, datetime, fnmatch, hashlib, json, math, os, re, sys
+import collections, datetime, fnmatch, hashlib, json, math, os, re, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C
@@ -78,13 +78,45 @@ class Repo:
     """The project's git history, read once per run (files at a commit are kept, so each is read once)."""
 
     def __init__(self, root, s):
-        self.root, self.s, self.blobs = root, s, {}
+        self.root, self.s, self.blobs, self.cat = root, s, {}, None
 
     def lines(self, rev, path):
         if (rev, path) not in self.blobs:
-            p = ST.git("show", f"{rev}:{path}", cwd=self.root)
-            self.blobs[(rev, path)] = p.stdout.split("\n") if p.returncode == 0 else None
+            text = self._read(f"{rev}:{path}")
+            self.blobs[(rev, path)] = text.split("\n") if text is not None else None
         return self.blobs[(rev, path)]
+
+    def _read(self, spec):
+        """The text of <commit>:<path>, or None when there is no such file. One git process answers every read (a process a
+        file took 0.13 s on the build PC); whatever it doesn't answer plainly is asked of `git show`, as before."""
+        if not re.search(r"[\r\n]", spec):
+            if self.cat is None:
+                self.cat = subprocess.Popen(["git", "cat-file", "--batch"], cwd=self.root, stdin=subprocess.PIPE,
+                                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            try:
+                self.cat.stdin.write(spec.encode("utf-8", "surrogateescape") + b"\n"); self.cat.stdin.flush()
+                head = self.cat.stdout.readline()
+                if head.endswith(b" missing\n"):
+                    return None
+                oid, kind, size = head.split()
+                data = self.cat.stdout.read(int(size) + 1)
+                if kind == b"blob" and len(data) == int(size) + 1:
+                    return data[:-1].decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
+            except (OSError, ValueError):
+                self.close()
+        p = ST.git("show", spec, cwd=self.root)
+        return p.stdout if p.returncode == 0 else None
+
+    def close(self):
+        """End the reading process (the next read starts another)."""
+        cat, self.cat = self.cat, None
+        if cat:
+            cat.stdout.close()
+            try:
+                cat.stdin.close()
+            except OSError:
+                pass
+            cat.wait()
 
     def baseline(self, rev):
         got = self.lines(rev, self.s["baseline_file"])
@@ -108,7 +140,7 @@ class Repo:
 
     def patch_id(self, a, b):
         p = ST.git("diff", a, b, "--", ".", *[f":(exclude){x}" for x in BOOKS], cwd=self.root)
-        q = __import__("subprocess").run(["git", "patch-id", "--stable"], cwd=self.root, input=p.stdout, capture_output=True,
+        q = subprocess.run(["git", "patch-id", "--stable"], cwd=self.root, input=p.stdout, capture_output=True,
                                          text=True, encoding="utf-8", errors="replace")
         return (q.stdout.split() or [None])[0]
 
@@ -236,7 +268,7 @@ def _view_function(repo, rev, label, cfg, where, look):
 
 def _view_dup(repo, rev, name, s):
     a, b = name.split(" <-> ")
-    per = {q: D.code_lines(repo.lines(rev, q) or [], _ext(q), ST.strip_code) for q in {a, b}}
+    per = {q: D.code_lines(repo.lines(rev, q) or [], _ext(q), ST.strip_code) for q in sorted({a, b})}   # as measured
     for d in D.duplicates(per, s["min_duplicate_lines"]):
         if ST.dup_key(d) == name:
             code = [c for q, x, y in ((d[0], d[1], d[2]), (d[3], d[4], d[5])) for k, c in per[q] if x <= k <= y]
@@ -392,15 +424,15 @@ def _rekey(ctx, books, pairs):
 
 
 def event(ctx, sha, parent, msg, changed):
-    """Everything the rule needs from one commit (kept in the cache by its id)."""
-    sh = ctx.sh
+    """Everything the rule needs from one commit (kept in the cache by its id, with the classes' files it asked for)."""
+    sh, ctx.class_files.asked = ctx.sh, {}
     before, after = ctx.repo.baseline(parent), ctx.repo.baseline(sha)
     ev = {"sha": sha, "parent": parent, "work": trailers(msg, sh["work_trailer"]), "fix": trailers(msg, sh["fix_trailer"]),
           "closes": [x for t in sh["close_trailers"] for x in trailers(msg, t)] + closed_rows(ctx, parent, sha), "touch": {}, "raised": [],
           "logged": False, "revert_of": None, "restore": {}}
     import adds as AD
     ev["test"] = any(AD.is_test_file(p, ctx.cfg) for p in changed)
-    log = ST.git("diff", parent, sha, "--", "STRUCTURE_LOG.md", cwd=ctx.root).stdout if parent else ""
+    log = ST.git("diff", parent, sha, "--", "STRUCTURE_LOG.md", cwd=ctx.root).stdout if parent and "STRUCTURE_LOG.md" in changed else ""
     ev["logged"] = bool(re.search(r"^\+.*baseline (written|entry added)", log, re.M))
     ev["renamed"] = after["renames"][len(before["renames"]):] if after["renames"][:len(before["renames"])] == before["renames"] else []
     was = {renamed(lb, ev["renamed"]): _value(before, lb) for lb in pieces(before)
@@ -419,7 +451,13 @@ def event(ctx, sha, parent, msg, changed):
         words += [] if BRK("shrink_rename_words") or BRK("shrink_rename_ahead") else ctx.words  # booked later: a rename here too
         ev["touch"] = _touches(ctx, sha, parent, changed, before, ev["renamed"], words)
     ev["followed"] = dict(ctx.followed)
+    ev["asked"], ctx.class_files.asked = ctx.class_files.asked, None
     return ev
+
+
+def still_true(ctx, ev):
+    """A kept result stands while every class it asked about is in the same files as then (or in none, as then)."""
+    return "asked" in ev and all(ctx.class_files.get(k) == v for k, v in ev["asked"].items())
 
 
 # ---------- the books ----------
@@ -610,11 +648,22 @@ def opening(ctx, books, since):
 
 
 # ---------- the run ----------
+class ClassFiles(dict):
+    """{class: its files} as they are now; while `asked` is a dict, each answer given is noted there."""
+    asked = None
+
+    def get(self, name, default=None):
+        got = dict.get(self, name, default)
+        if self.asked is not None:
+            self.asked[name] = got
+        return got
+
+
 class Ctx:
     def __init__(self, cfg, s, cl):
         self.cfg, self.s, self.root, self.sh = cfg, s, cfg["_root"], settings(s)
         self.repo, self.followed, self.retired = Repo(self.root, s), {}, set()
-        self.class_files = {k: v["files"] for k, v in (cl or {}).items()}
+        self.class_files = ClassFiles((k, list(v["files"])) for k, v in (cl or {}).items())
         for old, new in reversed(self.repo.baseline("HEAD")["renames"]):       # a renamed class's files, under its old name
             for k in list(self.class_files):
                 back = ST.word_rename(k, new, old)
@@ -639,10 +688,12 @@ def _load_cache(ctx, kit):
 
 
 def _kit(ctx):
+    """What every kept result depends on. The classes' files are not in it: each result names the ones it asked for
+    (still_true). With all of them in, one new class anywhere threw every commit's result away (14 minutes a gate)."""
     h = hashlib.sha1(ST._kit_print(ctx.s, ctx.cfg).encode())
     with open(__file__, "rb") as f:
         h.update(f.read())
-    h.update(json.dumps([ctx.class_files, ctx.words], sort_keys=True).encode())
+    h.update(json.dumps(ctx.words).encode())
     return h.hexdigest()
 
 
@@ -715,7 +766,9 @@ def books_for(cfg, s, cl):
     kit = _kit(ctx); cache = _load_cache(ctx, kit); evs = cache.get("events") or {}
     opening(ctx, books, since)
     for sha, parent, msg, changed in ctx.repo.commits(since):
-        ev = evs.get(sha) or event(ctx, sha, parent, msg, changed)
+        ev = evs.get(sha)
+        if not ev or not still_true(ctx, ev):
+            ev = event(ctx, sha, parent, msg, changed)
         evs[sha] = ev
         replay(ctx, books, ev)
         settle(ctx, books, sha, changed)
@@ -739,6 +792,7 @@ def run(cfg, s, cl):
                 fol = ctx.followed.get(lb)
                 if fol:
                     room["function " + fol + "::" + lb.split("::", 1)[1]] = room[lb]
+    ctx.repo.close()
     return bad, room, report(ctx, books, since)
 
 
