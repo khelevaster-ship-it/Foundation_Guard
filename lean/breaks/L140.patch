@@ -1,0 +1,11 @@
+--- a/extras/checks/shrink.py
++++ b/extras/checks/shrink.py
+@@ -101,7 +101,7 @@
+                 oid, kind, size = head.split()
+                 data = self.cat.stdout.read(int(size) + 1)
+                 if kind == b"blob" and len(data) == int(size) + 1:
+-                    return data[:-1].decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
++                    return data[:-1].decode("utf-8", "replace")
+             except (OSError, ValueError):
+                 self.close()
+         p = ST.git("show", spec, cwd=self.root)

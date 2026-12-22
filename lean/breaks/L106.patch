@@ -1,6 +1,6 @@
 --- a/extras/checks/shrink.py
 +++ b/extras/checks/shrink.py
-@@ -415,8 +415,7 @@
+@@ -447,8 +447,7 @@
              pre = ctx.repo.baseline(cut + "^")
              ev["restore"] = {lb: recorded(pre, lb) for lb in pieces(pre) if lb.split(" ", 1)[0] in SIZED}
      if parent:
@@ -9,4 +9,4 @@
 +        words = []
          ev["touch"] = _touches(ctx, sha, parent, changed, before, ev["renamed"], words)
      ev["followed"] = dict(ctx.followed)
-     return ev
+     ev["asked"], ctx.class_files.asked = ctx.class_files.asked, None

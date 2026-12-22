@@ -1,6 +1,6 @@
 --- a/extras/checks/shrink.py
 +++ b/extras/checks/shrink.py
-@@ -355,7 +355,7 @@
+@@ -387,7 +387,7 @@
          if not set(paths_of(label, ctx.class_files, ctx.followed) + paths_of(new, ctx.class_files, ctx.followed)) & set(changed):
              continue
          b, a = view(ctx, parent, label, changed), view(ctx, sha, new, changed)
